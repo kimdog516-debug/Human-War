@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Human War</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Human War</h1>
+  <div class="when"><span id="year">Year 1</span><span id="stage" class="stage">East African Savanna</span></div>
+  <button id="newGameBtn" class="ghost" type="button">New game</button>
+</header>
+
+<main class="wrap">
+  <section class="col main-col">
+    <div class="scene">
+      <svg id="scene" viewBox="0 0 400 170" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Your tribe on the savanna">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" class="sky-top"/><stop offset="1" class="sky-low"/>
+          </linearGradient>
+          <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" class="grass-top"/><stop offset="1" class="grass-low"/>
+          </linearGradient>
+          <g id="fig">
+            <ellipse cx="0" cy="0" rx="4.2" ry="1.2" class="shadow"/>
+            <path d="M-2.6 0 L-1.6 -7 L1.6 -7 L2.6 0 Z" class="legs"/>
+            <path d="M-3.2 -6 Q-3.4 -12.5 0 -13 Q3.4 -12.5 3.2 -6 Z" class="wrap-c"/>
+            <circle cx="0" cy="-15.2" r="2.6" class="skin"/>
+          </g>
+        </defs>
+        <rect width="400" height="170" fill="url(#sky)"/>
+        <circle cx="318" cy="52" r="22" class="sun"/>
+        <path d="M0 108 Q60 86 120 100 T250 94 T400 102 L400 170 L0 170 Z" class="hill-far"/>
+        <path d="M0 118 Q90 104 180 114 T400 112 L400 170 L0 170 Z" class="hill-near"/>
+        <g class="acacia" transform="translate(70 116)">
+          <path d="M-2 0 L-1 -26 L-10 -38 M-1 -26 L8 -40 M1 -20 L14 -34" class="trunk"/>
+          <ellipse cx="-12" cy="-40" rx="20" ry="5"/><ellipse cx="10" cy="-43" rx="24" ry="5.5"/><ellipse cx="18" cy="-35" rx="12" ry="3.5"/>
+        </g>
+        <g class="acacia small" transform="translate(352 110) scale(.55)">
+          <path d="M-2 0 L-1 -26 L-10 -38 M-1 -26 L8 -40" class="trunk"/>
+          <ellipse cx="-10" cy="-40" rx="18" ry="5"/><ellipse cx="10" cy="-42" rx="20" ry="5"/>
+        </g>
+        <rect y="122" width="400" height="48" fill="url(#grass)"/>
+        <g id="figures"></g>
+      </svg>
+      <p id="news" class="news" aria-live="polite"></p>
+    </div>
+
+    <div class="stats" id="stats"></div>
+    <div class="groups" id="groups"></div>
+
+    <form class="plan" id="plan">
+      <div class="plan-head">
+        <h2>Plan this year</h2>
+        <span id="apLeft" class="ap-left"></span>
+      </div>
+      <div class="ap-bar" aria-hidden="true"><span id="apUsed"></span></div>
+      <div id="actions"></div>
+      <p id="forecast" class="forecast"></p>
+      <button id="endTurnBtn" class="primary" type="submit">End year</button>
+    </form>
+
+    <details class="help">
+      <summary>How to play</summary>
+      <p>Each turn is one year. Adults give 1 action point (AP), children and elders 0.5, infants 0. Spend AP on gathering (steady food) or hunting (big food, but hunters can die). Everyone eats every year: adults and elders 1, children 0.5, infants 0.3. If food runs out, one person starves for each missing food. Women aged 15 to 34 can have children while an adult man lives in the tribe; low food stores halve the birth rate. Food storage holds 3 per person. Keep your tribe alive and growing.</p>
+    </details>
+  </section>
+
+  <section class="col side-col">
+    <div class="panel log-panel">
+      <h2>Tribe chronicle</h2>
+      <ol id="log" class="log"></ol>
+    </div>
+    <details class="panel roster" id="rosterBox">
+      <summary id="rosterTitle">Tribe members</summary>
+      <div class="scroll"><table><thead><tr><th>Name</th><th>Sex</th><th class="num">Age</th><th>Group</th></tr></thead><tbody id="roster"></tbody></table></div>
+    </details>
+  </section>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <h2 id="dlgTitle"></h2>
+    <div id="dlgBody"></div>
+    <div class="dlg-btns" id="dlgBtns"></div>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/actions.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

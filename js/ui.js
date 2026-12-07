@@ -1,0 +1,152 @@
+/*
+ * Rendering. Reads the game state and draws it; never changes the rules.
+ */
+(function (HW) {
+  const C = HW.CONFIG;
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = HW.fmt;
+  let shownIds = null;
+
+  // Stable pseudo-random number from a person id, so figures don't jump around.
+  function hash(n, salt) {
+    let x = (n * 2654435761 + salt * 40503) >>> 0;
+    x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13;
+    return (x >>> 0) / 4294967296;
+  }
+
+  const SCALE = { infant: 0.45, child: 0.68, adult: 1, elder: 0.95 };
+
+  function drawScene(state) {
+    const people = state.people.slice(0, C.ui.maxFiguresInScene);
+    const figs = people.map(p => {
+      const depth = hash(p.id, 2);                  // 0 = far, 1 = near
+      return { p, x: 18 + hash(p.id, 1) * 364, y: 128 + depth * 36, s: (1.0 + depth * 0.55) * SCALE[HW.ageGroup(p.age)] };
+    }).sort((a, b) => a.y - b.y);
+    const isNew = (id) => shownIds && !shownIds.has(id);
+    $('figures').innerHTML = figs.map(f => {
+      const g = HW.ageGroup(f.p.age);
+      const cls = `${f.p.sex === 'M' ? 'm' : 'f'} ${g}${isNew(f.p.id) ? ' new' : ''}`;
+      return `<g class="${cls}" transform="translate(${f.x.toFixed(1)} ${f.y.toFixed(1)}) scale(${f.s.toFixed(2)})"><use href="#fig"/></g>`;
+    }).join('');
+    shownIds = new Set(state.people.map(p => p.id));
+  }
+
+  function stat(label, value, sub, meter, warn) {
+    const m = meter == null ? '' :
+      `<div class="meter${warn ? ' warn' : ''}"><span style="width:${Math.max(0, Math.min(100, meter * 100)).toFixed(0)}%"></span></div>`;
+    return `<div class="stat"><div class="k">${label}</div><div class="v">${value}${sub ? ` <small>${sub}</small>` : ''}</div>${m}</div>`;
+  }
+
+  function drawStats(state) {
+    const stage = HW.currentStage(state);
+    const pop = state.people.length;
+    const cap = HW.foodCap(state);
+    const need = HW.foodNeed(state);
+    $('stats').innerHTML = [
+      stat('Population', pop, `/ ${stage.popLimit}`, pop / stage.popLimit, pop >= stage.popLimit),
+      stat('Food stored', fmt(state.food), `/ ${fmt(cap)}`, cap ? state.food / cap : 0, state.food < need),
+      stat('Food eaten / year', fmt(need)),
+      stat('Action points', fmt(HW.actionPoints(state.people)))
+    ].join('');
+
+    const g = HW.countGroups(state.people);
+    const mothers = state.people.filter(p => p.sex === 'F' && HW.fertilityRate(p.age) > 0).length;
+    $('groups').innerHTML = [
+      ['Infants', g.infant], ['Children', g.child], ['Adults', g.adult], ['Elders', g.elder],
+      ['Men', g.male], ['Women', g.female], ['Women of childbearing age', mothers], ['Combat power', fmt(HW.combatPower(state.people))]
+    ].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+  }
+
+  function drawPlan(state) {
+    const plan = state.plan;
+    const total = HW.actionPoints(state.people);
+    const used = HW.planCost(plan);
+    $('apLeft').textContent = `${fmt(total - used)} of ${fmt(total)} AP left`;
+    $('apUsed').style.width = (total ? used / total * 100 : 0) + '%';
+
+    $('actions').innerHTML = HW.ACTION_ORDER.slice().reverse().map(id => {
+      const a = HW.ACTIONS[id];
+      const n = plan[id] || 0;
+      // Other actions can borrow AP from gathering (see main.js).
+      const room = id === 'gather' ? plan : Object.assign({}, plan, { gather: 0 });
+      const canAdd = a.max(state, room) >= n + a.step - 1e-9;
+      return `<div class="act">
+        <span class="name">${a.label}</span>
+        <div class="stepper">
+          <button type="button" data-act="${id}" data-d="-1" aria-label="Less ${a.label}" ${n <= 0 ? 'disabled' : ''}>−</button>
+          <output>${fmt(n)}<small>${a.unitLabel}</small></output>
+          <button type="button" data-act="${id}" data-d="1" aria-label="More ${a.label}" ${canAdd ? '' : 'disabled'}>+</button>
+        </div>
+        <span class="desc">${a.describe()}</span>
+        <span class="exp">≈ +${fmt(a.expected(state, n))} food</span>
+      </div>`;
+    }).join('');
+
+    const gain = HW.ACTION_ORDER.reduce((s, id) => s + HW.ACTIONS[id].expected(state, plan[id] || 0), 0);
+    const need = HW.foodNeed(state);
+    const after = state.food + gain - need;
+    $('forecast').innerHTML = `Expected: <b>+${fmt(gain)}</b> found, <b>−${fmt(need)}</b> eaten, about <b>${fmt(Math.max(0, after))}</b> left.` +
+      (after < 0 ? ` <span class="bad">Not enough food: people may starve.</span>` : '');
+  }
+
+  function drawLog(state) {
+    const items = state.log.slice().reverse();
+    let latestDone = false;
+    $('log').innerHTML = items.map(l => {
+      let cls = l.type;
+      if (l.type === 'summary' && !latestDone) { cls += ' latest'; latestDone = true; }
+      return `<li class="${cls}">${esc(l.text)}</li>`;
+    }).join('');
+    const last = items.find(l => l.type === 'summary');
+    $('news').textContent = last ? last.text : 'Spend your action points, then end the year.';
+  }
+
+  function drawRoster(state) {
+    const people = state.people.slice().sort((a, b) => b.age - a.age);
+    $('rosterTitle').textContent = `Tribe members (${people.length})`;
+    const groupLabel = { infant: 'Infant', child: 'Child', adult: 'Adult', elder: 'Elder' };
+    $('roster').innerHTML = people.map(p =>
+      `<tr><td>${esc(p.name)}</td><td>${p.sex === 'M' ? 'Male' : 'Female'}</td><td class="num">${p.age}</td><td>${esc(groupLabel[HW.ageGroup(p.age)])}</td></tr>`
+    ).join('');
+  }
+
+  HW.render = function (state) {
+    $('year').textContent = `Year ${state.year}`;
+    $('stage').textContent = HW.currentStage(state).name;
+    drawScene(state);
+    drawStats(state);
+    drawPlan(state);
+    drawLog(state);
+    drawRoster(state);
+    $('endTurnBtn').disabled = state.over;
+  };
+
+  // ---------- Dialog ----------
+  HW.dialog = function ({ title, html, buttons }) {
+    $('dlgTitle').textContent = title;
+    $('dlgBody').innerHTML = html;
+    $('dlgBtns').innerHTML = '';
+    for (const b of buttons) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = b.primary ? 'primary' : 'ghost';
+      el.textContent = b.label;
+      el.addEventListener('click', () => { $('overlay').hidden = true; if (b.onClick) b.onClick(); });
+      $('dlgBtns').appendChild(el);
+    }
+    $('overlay').hidden = false;
+    $('dlgBtns').querySelector('button')?.focus();
+  };
+
+  HW.gameOverHtml = function (state) {
+    const s = state.stats;
+    return `<p>${esc(state.overReason)}</p>
+      <div class="dlg-stats">
+        <div><b>${state.year}</b>years survived</div>
+        <div><b>${s.peakPop}</b>largest tribe</div>
+        <div><b>${s.born}</b>children born</div>
+        <div><b>${s.died}</b>deaths</div>
+      </div>`;
+  };
+})(window.HW);
