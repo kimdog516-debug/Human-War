@@ -73,8 +73,8 @@ HW.CONFIG = {
   // --- Births per year, by mother's age (doc 3) ---
   fertility: {
     bands: [
-      { minAge: 15, maxAge: 25, rate: 0.40 }   // design doc: 0.25, raised for growth,
-      { minAge: 26, maxAge: 29, rate: 0.20 }   // design doc: 0.12,
+      { minAge: 15, maxAge: 25, rate: 0.40 },  // design doc: 0.25, raised for growth
+      { minAge: 26, maxAge: 29, rate: 0.20 },  // design doc: 0.12
       { minAge: 30, maxAge: 34, rate: 0.01 }
     ],
     needsAdultMale: true,
