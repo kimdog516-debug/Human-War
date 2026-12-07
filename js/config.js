@@ -61,7 +61,7 @@ HW.CONFIG = {
 
   // --- Natural death per year (doc 3) ---
   mortality: {
-    infant: 0.05,
+    infant: 0.03,               // design doc: 0.05, lowered for growth
     child: 0.02,
     adult: 0.015,
     elderBase: 0.05,
@@ -73,8 +73,8 @@ HW.CONFIG = {
   // --- Births per year, by mother's age (doc 3) ---
   fertility: {
     bands: [
-      { minAge: 15, maxAge: 25, rate: 0.25 },
-      { minAge: 26, maxAge: 29, rate: 0.12 },
+      { minAge: 15, maxAge: 25, rate: 0.40 }   // design doc: 0.25, raised for growth,
+      { minAge: 26, maxAge: 29, rate: 0.20 }   // design doc: 0.12,
       { minAge: 30, maxAge: 34, rate: 0.01 }
     ],
     needsAdultMale: true,
