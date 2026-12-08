@@ -116,11 +116,18 @@ window.HW = window.HW || {};
     return C.stages.find(s => s.id === state.stageId) || C.stages[0];
   }
 
+  // How much food the land still gives (1 = full), shrinking the longer the tribe stays.
+  function landYield(state) {
+    const L = C.land;
+    const over = Math.max(0, (state.stageYears || 0) - L.graceYears);
+    return Math.max(L.minYield, 1 - over * L.declinePerYear);
+  }
+
   // Modifiers that later stages (jobs, cold, alliances, species bonuses) will change.
   HW.modifiers = {
     foodConsumption: () => 1,
-    gatherEfficiency: (state) => 1 + HW.toolBonus(state.people, 'work'),
-    huntEfficiency: (state) => 1 + HW.toolBonus(state.people, 'work'),
+    gatherEfficiency: (state) => (1 + HW.toolBonus(state.people, 'work')) * landYield(state),
+    huntEfficiency: (state) => (1 + HW.toolBonus(state.people, 'work')) * landYield(state),
     birthRateBonus: () => 0,
     deathRateBonus: () => 0
   };
@@ -137,6 +144,6 @@ window.HW = window.HW || {};
     pct,
     RNG, makeName, createPerson, ageGroup, countGroups, countJob, personWork, personFood,
     combatPower, foodNeed, foodCap, deathRate, fertilityRate,
-    currentStage, round1, fmt
+    currentStage, landYield, round1, fmt
   });
 })(window.HW);

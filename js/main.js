@@ -41,7 +41,7 @@
 
   function showGameOver() {
     HW.dialog({
-      title: 'Game over',
+      title: state.won ? 'Victory!' : 'Game over',
       html: HW.gameOverHtml(state),
       buttons: [{ label: 'Play again', primary: true, onClick: newGame }]
     });
@@ -62,12 +62,27 @@
     commit();
   });
 
-  $('plan').addEventListener('submit', (e) => {
-    e.preventDefault();
+  function playYear(plan) {
     if (state.over) return;
-    HW.endTurn(state, state.plan);
+    HW.endTurn(state, plan);
     commit();
     if (state.over) showGameOver();
+  }
+
+  $('plan').addEventListener('submit', (e) => {
+    e.preventDefault();
+    playYear(state.plan);
+  });
+
+  $('migrateBtn').addEventListener('click', () => {
+    const m = HW.migrationInfo(state);
+    if (!m.ok) return;
+    HW.dialog({
+      title: `Migrate to ${m.next.final ? m.next.name : 'the ' + m.next.name}?`,
+      html: `<p>The whole tribe leaves this year: no hunting or gathering, and about <b>${Math.round(m.death * 100)}%</b> of your people may die on the journey.</p>` +
+        (m.next.final ? '' : `<p>Scouting starts again from 0% in the new land.</p>`),
+      buttons: [{ label: 'Stay' }, { label: 'Migrate', primary: true, onClick: () => playYear(Object.assign({}, state.plan, { migrate: true })) }]
+    });
   });
 
   $('newGameBtn').addEventListener('click', () => {

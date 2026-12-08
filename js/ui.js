@@ -47,7 +47,7 @@
       stat('Population', pop, `/ ${stage.popLimit}`, pop / stage.popLimit, pop >= stage.popLimit),
       stat('Food stored', fmt(state.food), `/ ${fmt(cap)}`, cap ? state.food / cap : 0, state.food < need),
       stat('Food eaten / year', fmt(need)),
-      stat('Combat power', fmt(HW.combatPower(state.people)))
+      stat('Land yield', `${Math.round(HW.landYield(state) * 100)}%`, state.stageYears > C.land.graceYears ? 'drying' : '', HW.landYield(state), HW.landYield(state) < 0.75)
     ].join('');
 
     const g = HW.countGroups(state.people);
@@ -64,7 +64,7 @@
     const home = state.people.filter(p => !away.has(p.id) && HW.personWork(p) > 0).length;
     const gather = HW.gatherExpected(state, plan);
     const g = C.actions.gather;
-    $('apLeft').textContent = `${away.size} away hunting`;
+    $('apLeft').textContent = `${away.size} away from camp`;
 
     const gatherRow = `<div class="act">
         <span class="name">Gather<small class="animal">automatic</small></span>
@@ -77,7 +77,7 @@
       const a = HW.ACTIONS[id];
       const n = plan[id] || 0;
       const next = n === 0 && a.minUnits ? a.minUnits : n + a.step;
-      const canAdd = a.max(state, plan) >= next;
+      const canAdd = HW.maxFor(state, plan, id) >= next;
       return `<div class="act">
         <span class="name">${a.label}${a.animal ? `<small class="animal">${esc(a.animal(state))}</small>` : ''}</span>
         <div class="stepper">
@@ -86,15 +86,39 @@
           <button type="button" data-act="${id}" data-d="1" aria-label="More ${a.label}" ${canAdd ? '' : 'disabled'}>+</button>
         </div>
         <span class="desc">${a.describe(state, n)}</span>
-        <span class="exp">≈ +${fmt(a.expected(state, n))} food</span>
+        <span class="exp">${a.gainText ? a.gainText(state, n) : `≈ +${fmt(a.expected(state, n))} food`}</span>
       </div>`;
     }).join('');
+    drawMigration(state);
 
     const gain = gather + HW.ACTION_ORDER.reduce((s, id) => s + HW.ACTIONS[id].expected(state, plan[id] || 0), 0);
     const need = HW.foodNeed(state);
     const after = state.food + gain - need;
     $('forecast').innerHTML = `Expected: <b>+${fmt(gain)}</b> found, <b>−${fmt(need)}</b> eaten, about <b>${fmt(Math.max(0, after))}</b> left.` +
       (after < 0 ? ` <span class="bad">Not enough food: people may starve.</span>` : '');
+  }
+
+  function drawMigration(state) {
+    const m = HW.migrationInfo(state);
+    const sc = Math.round(state.scouting);
+    const need = m.needs.find(n => n.key === 'scouting');
+    $('scoutBar').style.width = `${Math.min(100, sc)}%`;
+    $('scoutMark').style.left = need ? `${need.need}%` : '100%';
+    $('scoutText').textContent = `${sc}% scouted` + (need ? ` · ${need.need}% needed to move on` : '');
+    $('migTitle').textContent = `Migrate to ${m.next.final ? m.next.name : 'the ' + m.next.name}`;
+    $('migNeeds').innerHTML = m.needs.map(n =>
+      `<li class="${n.met ? 'met' : ''}">${n.met ? '✓' : '○'} ${esc(n.label)} ${n.key === 'scouting' ? `${Math.round(n.have)}% / ${n.need}%` : `${n.have} / ${n.need}`}</li>`).join('');
+    $('migRisk').textContent = m.ok
+      ? `About ${Math.round(m.death * 100)}% of the tribe may die on the way. Scouting more lowers it (minimum ${Math.round(C.migration.minDeath * 100)}%).`
+      : 'Not ready yet.';
+    $('migrateBtn').disabled = !m.ok || state.over;
+    // A trained scout reveals the next land.
+    const peek = HW.countJob(state.people, 'scout') > 0 && !m.next.final;
+    $('migPeek').hidden = !peek;
+    if (peek) {
+      const h = m.next.hunts || {};
+      $('migPeek').textContent = `Your scouts report: room for ${m.next.popLimit} people, ${h.smallHunt ? h.smallHunt.animal : 'small game'} and ${h.bigHunt ? h.bigHunt.animal : 'big game'}.`;
+    }
   }
 
   function drawJobs(state) {
@@ -172,7 +196,8 @@
     const s = state.stats;
     return `<p>${esc(state.overReason)}</p>
       <div class="dlg-stats">
-        <div><b>${state.year}</b>years survived</div>
+        <div><b>${state.year}</b>years</div>
+        <div><b>${esc(HW.currentStage(state).name)}</b>last land</div>
         <div><b>${s.peakPop}</b>largest tribe</div>
         <div><b>${s.born}</b>children born</div>
         <div><b>${s.died}</b>deaths</div>

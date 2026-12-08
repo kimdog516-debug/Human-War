@@ -13,6 +13,8 @@
       version: C.version,
       year: 1,
       stageId: C.start.stage,
+      stageYears: 0,       // years spent in the current land (it dries out)
+      scouting: 0,         // scouting progress of the current land, 0-100
       food: C.start.food,
       people: [],
       nextId: 1,
@@ -49,6 +51,9 @@
 
   // ---------- Turn phases ----------
   const phaseActions = (state, ctx) => {
+    if (ctx.plan.migrate) {
+      if (HW.migrate(state, ctx)) return;   // the journey replaces this year's work
+    }
     for (const id of HW.ACTION_ORDER) {
       const n = ctx.plan[id] || 0;
       if (n > 0) HW.ACTIONS[id].resolve(state, n, ctx);
@@ -88,6 +93,7 @@
   };
 
   const phaseAging = (state, ctx) => {
+    state.stageYears = (state.stageYears || 0) + 1;
     for (const p of state.people) {
       p.age++;
       if (p.age === 15 && !p.training) ctx.comingOfAge.push(p);
@@ -133,6 +139,15 @@
     }
   };
 
+  const phaseLand = (state, ctx) => {
+    const L = C.land;
+    if (ctx.migratedTo || !state.stageYears || state.stageYears % L.warnEveryYears) return;
+    const n = Math.floor(state.stageYears / L.warnEveryYears) - 1;
+    const yieldNow = HW.landYield(state);
+    const tail = yieldNow < 1 ? ` (the land gives ${Math.round(yieldNow * 100)}% of its food)` : '';
+    ctx.events.push(L.warnings[n % L.warnings.length] + tail);
+  };
+
   const phaseSummary = (state, ctx) => {
     for (const e of ctx.events) HW.addLog(state, 'event', e);
     const causes = Object.entries(ctx.deaths).filter(([, n]) => n > 0);
@@ -142,12 +157,16 @@
     else if (causes.length > 1) deathText += ` (${causes.map(([c, n]) => `${n} ${c}`).join(', ')})`;
     const delta = state.food - ctx.foodStart;
     const sign = delta >= 0 ? '+' : '−';
-    HW.addLog(state, 'summary',
-      `Year ${state.year}: ${ctx.born} born, ${deathText}, food ${sign}${HW.fmt(Math.abs(delta))}`);
+    let text = `Year ${state.year}: `;
+    if (ctx.migratedTo) text += `migrated to ${ctx.migratedTo}, `;
+    text += `${ctx.born} born, ${deathText}, food ${sign}${HW.fmt(Math.abs(delta))}`;
+    if (ctx.scoutGain) text += `, scouting +${ctx.scoutGain}%`;
+    HW.addLog(state, 'summary', text);
     state.stats.peakPop = Math.max(state.stats.peakPop, state.people.length);
   };
 
   const phaseEndCheck = (state) => {
+    if (state.won) return;
     if (state.people.length === 0) {
       state.over = true;
       state.overReason = 'Your tribe has died out.';
@@ -162,6 +181,7 @@
     { id: 'aging', run: phaseAging },
     { id: 'births', run: phaseBirths },
     { id: 'storage', run: phaseStorage },
+    { id: 'land', run: phaseLand },
     { id: 'summary', run: phaseSummary },
     { id: 'endCheck', run: phaseEndCheck }
   ];
@@ -170,12 +190,14 @@
   HW.endTurn = function (state, plan) {
     if (state.over) return null;
     const ctx = {
-      plan: HW.clampPlan(state, plan),
+      plan: Object.assign(HW.clampPlan(state, plan), { migrate: !!plan.migrate }),
       foodStart: state.food,
       food: { gathered: 0, hunted: 0, eaten: 0, spoiled: 0 },
       deaths: {},
       born: 0,
       comingOfAge: [],
+      scoutGain: 0,
+      migratedTo: null,
       huntersTaken: new Set(),
       events: []
     };

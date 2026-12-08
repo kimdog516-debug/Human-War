@@ -86,14 +86,44 @@ HW.CONFIG = {
         about: '+5% gathering and hunting food each (max +30%), +3% combat. Needed to migrate later'
       },
       scout: {
-        label: 'Scout', enabled: false, minYears: 2,   // stage 2: scouting (only scouts can scout)
-        about: 'Cheaper scouting, reveals the next land'
+        label: 'Scout', enabled: true, minYears: 2,    // start by age 13
+        about: 'Scouts far more safely and finds more, and shows what the next land holds'
       },
       shaman: {
         label: 'Shaman', enabled: false,  // stage 4: from age 40, predictions
         about: 'More births, fewer deaths, predicts disasters'
       }
     }
+  },
+
+  // --- The land dries out (change requested): food from the land shrinks the longer you stay ---
+  land: {
+    graceYears: 10,         // full yield for this many years in a stage
+    declinePerYear: 0.02,   // then -2% per year
+    minYield: 0.5,          // never below 50%
+    warnEveryYears: 5,      // the chronicle mentions the drying land this often
+    warnings: [
+      'The rains come later each year. The land is drying.',
+      'Waterholes are shrinking, and the herds are thinning.',
+      'The grass turns to dust. Food is harder to find.',
+      'Elders say the land was greener when they were young.'
+    ]
+  },
+
+  // --- Scouting (doc 2-2) --- per-stage numbers are in stages[].scouting
+  scouting: {
+    membersCanScoutIn: ['savanna'],   // plain tribe members may scout only here (change requested)
+    memberDeathMultiplier: 3,         // savanna: 6% x 3 = 18%
+    scoutDeathMultiplier: 0.5,        // savanna: 6% x 0.5 = 3%
+    scoutBonusGain: 1,                // a trained scout adds +1% progress (doc)
+    groups: ['adult']                 // who can go scouting
+  },
+
+  // --- Migration (doc 2-2, 5) --- the whole tribe moves; no hunting or gathering that year
+  migration: {
+    baseDeath: 0.5,
+    reductionPer10Over: 0.05,   // -5% for each 10% of scouting above the requirement
+    minDeath: 0.3
   },
 
   // --- Food (doc 2-3) ---
@@ -136,31 +166,43 @@ HW.CONFIG = {
   // Numbers left out use the defaults in actions.smallHunt / actions.bigHunt.
   stages: [
     { id: 'savanna', name: 'East African Savanna', popLimit: 30,
+      scouting: { success: 0.7, gainMin: 4, gainMax: 5, death: 0.06 },
       hunts: {
         smallHunt: { animal: 'hares and dik-diks' },
         bigHunt: { animal: 'giant buffalo', food: 80, successRate: 0.3, deathRate: 0.08 }
       } },
     { id: 'levant', name: 'Levant', popLimit: 60,
+      requires: { scouting: 30 },   // scouting of the previous land
+      scouting: { success: 0.6, gainMin: 3, gainMax: 5, death: 0.07 },
       hunts: {
         smallHunt: { animal: 'gazelles', successRate: 0.5, foodPerHunter: 2.8 },
         bigHunt: { animal: 'aurochs', food: 90, successRate: 0.25, deathRate: 0.09 }
       } },
     { id: 'seasia', name: 'Southeast Asian Coast', popLimit: 100,
+      requires: { scouting: 40, toolmakers: 3 },
+      scouting: { success: 0.5, gainMin: 2, gainMax: 4, death: 0.08 },
       hunts: {
         smallHunt: { animal: 'fish and shellfish', successRate: 0.6, deathRate: 0.005 },
         bigHunt: { animal: 'Stegodon', food: 110, successRate: 0.2, deathRate: 0.09 }
       } },
     { id: 'europe', name: 'Ice Age Europe', popLimit: 150,
+      requires: { scouting: 50, toolmakers: 4 },
+      scouting: { success: 0.45, gainMin: 2, gainMax: 4, death: 0.09 },
       hunts: {
         smallHunt: { animal: 'arctic hares', successRate: 0.5 },
         bigHunt: { animal: 'woolly mammoth', food: 150, successRate: 0.2, deathRate: 0.1 }
       } },
     { id: 'beringia', name: 'Bering Land Bridge', popLimit: 200,
+      requires: { scouting: 60, toolmakers: 5 },
+      scouting: { success: 0.4, gainMin: 1, gainMax: 3, death: 0.1 },
       hunts: {
         smallHunt: { animal: 'ptarmigans and ground squirrels', successRate: 0.45 },
         bigHunt: { animal: 'steppe bison', food: 130, successRate: 0.25, deathRate: 0.1 }
       } }
   ],
+
+  // Crossing into the Americas wins the game (doc 5).
+  finalMigration: { name: 'the Americas', requires: { scouting: 80, toolmakers: 5, hunters: 15 }, baseDeath: 0.6 },
 
   // --- UI ---
   ui: {

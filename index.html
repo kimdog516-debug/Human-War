@@ -65,6 +65,18 @@
       <button id="endTurnBtn" class="primary" type="submit">End year</button>
     </form>
 
+    <section class="plan" id="migBox">
+      <div class="plan-head">
+        <h2 id="migTitle">Migrate</h2>
+      </div>
+      <div class="scout-track" aria-hidden="true"><span id="scoutBar"></span><i id="scoutMark"></i></div>
+      <p class="jobs-note" id="scoutText"></p>
+      <ul class="needs" id="migNeeds"></ul>
+      <p class="jobs-note" id="migPeek" hidden></p>
+      <p class="jobs-note" id="migRisk"></p>
+      <button id="migrateBtn" class="primary alt" type="button">Migrate this year</button>
+    </section>
+
     <section class="plan" id="jobsBox">
       <div class="plan-head">
         <h2>Train apprentices</h2>
@@ -76,7 +88,7 @@
 
     <details class="help">
       <summary>How to play</summary>
-      <p>Each turn is one year. Everyone gathers food automatically: adults count fully, children and elders half, infants not at all. Each year you only choose who goes hunting instead. Small game: any adult or elder, a little more food than gathering but less often, with a small risk. Big game: trained hunters only, at least 4, a huge haul at a low chance and real danger. Each land has its own animals. Everyone eats every year: adults 1, elders 0.8, children 0.7, infants 0.4. If food runs out, one person starves for each missing food. Anyone can gather. To get hunters or toolmakers, make a child aged 5 to 14 an apprentice: apprentices eat more and work less, and take their job for life at 15. Each job needs a minimum number of training years, so it must start early enough. If anyone starves, apprentices may give up. Women aged 15 to 34 can have children while an adult man lives in the tribe; low food stores halve the birth rate. Food storage holds 3 per person. Keep your tribe alive and growing.</p>
+      <p>Each turn is one year. Everyone gathers food automatically: adults count fully, children and elders half, infants not at all. Each year you only choose who goes hunting instead. Small game: any adult or elder, a little more food than gathering but less often, with a small risk. Big game: trained hunters only, at least 4, a huge haul at a low chance and real danger. Each land has its own animals. Everyone eats every year: adults 1, elders 0.8, children 0.7, infants 0.4. If food runs out, one person starves for each missing food. Anyone can gather. To get hunters or toolmakers, make a child aged 5 to 14 an apprentice: apprentices eat more and work less, and take their job for life at 15. Each job needs a minimum number of training years, so it must start early enough. If anyone starves, apprentices may give up. Women aged 15 to 34 can have children while an adult man lives in the tribe; low food stores halve the birth rate. Food storage holds 3 per person. The land dries out the longer you stay, so scout ahead: plain members may scout on the savanna but often die, trained scouts are much safer. When the scouting goal is reached the whole tribe can migrate, spending that year on the road; the more you scouted, the fewer die on the way. Lead your people from Africa to the Americas.</p>
     </details>
   </section>
 
@@ -104,6 +116,7 @@
 <script src="js/core.js"></script>
 <script src="js/jobs.js"></script>
 <script src="js/actions.js"></script>
+<script src="js/travel.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

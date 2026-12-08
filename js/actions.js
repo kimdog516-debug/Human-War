@@ -13,8 +13,7 @@
   const C = HW.CONFIG;
   const { RNG } = HW;
 
-  const HUNTS = ['bigHunt', 'smallHunt'];
-
+  
   // Hunt numbers for the current stage: defaults merged with the stage's own animals.
   HW.huntConfig = function (state, id) {
     const stage = HW.currentStage(state);
@@ -26,28 +25,37 @@
     return state.people.filter(p => !p.training && eligible.includes(HW.ageGroup(p.age)) && (!job || p.job === job));
   }
 
-  // Order people are picked in: trained hunters, other adults, then elders.
+  // Order people are picked in for small game: trained hunters, other adults, then elders.
   const rank = (p) => (p.job === 'hunter' ? 0 : 2) + (HW.ageGroup(p.age) === 'adult' ? 0 : 1);
 
-  function pickHunters(state, n, taken, job, random) {
-    let pool = hunterPool(state, job).filter(p => !taken.has(p.id));
+  // Pick n people from an action's pool, skipping those already sent elsewhere this year.
+  // Without `random` the pick is predictable (used for the forecast and limits).
+  HW.pickFor = function (state, action, n, taken, random) {
+    let pool = action.pool(state).filter(p => !taken.has(p.id));
     if (random) pool = RNG.shuffle(pool);
-    const hunters = pool.sort((a, b) => rank(a) - rank(b)).slice(0, n);
-    for (const p of hunters) taken.add(p.id);
-    return hunters;
-  }
+    pool.sort((a, b) => action.rank(a) - action.rank(b));
+    const picked = pool.slice(0, n);
+    for (const p of picked) taken.add(p.id);
+    return picked;
+  };
 
-  // Who would go with this plan (no randomness), for the forecast.
+  // Who would go with this plan, action by action, for the forecast.
   HW.planGoers = function (state, plan) {
     const taken = new Set();
     const out = {};
-    for (const id of HW.ACTION_ORDER) {
-      const h = HW.huntConfig(state, id);
-      out[id] = pickHunters(state, plan[id] || 0, taken, h.onlyJob, false);
-    }
+    for (const id of HW.ACTION_ORDER) out[id] = HW.pickFor(state, HW.ACTIONS[id], plan[id] || 0, taken, false);
     out.all = taken;
     return out;
   };
+
+  // Most people this action could take while everyone else in the plan stays where they are.
+  function maxFor(state, plan, id) {
+    const a = HW.ACTIONS[id];
+    const others = HW.planGoers(state, Object.assign({}, plan, { [id]: 0 })).all;
+    const n = a.pool(state).filter(p => !others.has(p.id)).length;
+    return a.minUnits && n < a.minUnits ? 0 : n;
+  }
+  HW.maxFor = maxFor;
 
   function huntDeaths(state, ctx, hunters, h) {
     for (const p of hunters) {
@@ -83,9 +91,8 @@
       unitLabel: 'people',
       animal: (state) => HW.huntConfig(state, 'smallHunt').animal,
       step: 1,
-      max(state, plan) {
-        return Math.max(0, hunterPool(state).length - Math.min(plan.bigHunt || 0, hunterPool(state, 'hunter').length));
-      },
+      pool: (state) => hunterPool(state),
+      rank,
       expected(state, n, plan) {
         const h = HW.huntConfig(state, 'smallHunt');
         const goers = HW.planGoers(state, Object.assign({}, plan || state.plan, { smallHunt: n })).smallHunt;
@@ -103,7 +110,7 @@
       resolve(state, n, ctx) {
         const h = HW.huntConfig(state, 'smallHunt');
         const eff = HW.modifiers.huntEfficiency(state);
-        const hunters = pickHunters(state, n, ctx.huntersTaken, null, true);
+        const hunters = HW.pickFor(state, this, n, ctx.huntersTaken, true);
         let food = 0, kills = 0;
         for (const p of hunters) {
           const pro = p.job === 'hunter';
@@ -127,10 +134,8 @@
       animal: (state) => HW.huntConfig(state, 'bigHunt').animal,
       step: 1,
       minUnits: C.actions.bigHunt.minHunters,
-      max(state) {
-        const n = hunterPool(state, HW.huntConfig(state, 'bigHunt').onlyJob).length;
-        return n < this.minUnits ? 0 : n;
-      },
+      pool: (state) => hunterPool(state, HW.huntConfig(state, 'bigHunt').onlyJob),
+      rank: () => 0,
       successRate(state, n) {
         const h = HW.huntConfig(state, 'bigHunt');
         if (n < h.minHunters) return 0;
@@ -147,7 +152,7 @@
       },
       resolve(state, n, ctx) {
         const h = HW.huntConfig(state, 'bigHunt');
-        const hunters = pickHunters(state, n, ctx.huntersTaken, h.onlyJob, true);
+        const hunters = HW.pickFor(state, this, n, ctx.huntersTaken, true);
         if (hunters.length < h.minHunters) return;
         const win = RNG.chance(this.successRate(state, hunters.length));
         const food = win ? h.food * HW.modifiers.huntEfficiency(state) : 0;
@@ -160,8 +165,9 @@
     }
   };
 
-  // Order the actions are resolved in (big game picks its hunters first).
-  HW.ACTION_ORDER = HUNTS;
+  // Order the actions pick people and are resolved in: big game (hunters only),
+  // scouting (scouts first), then small game takes whoever is left. Scouting is added in travel.js.
+  HW.ACTION_ORDER = ['bigHunt', 'smallHunt'];
   // Order they are shown in.
   HW.ACTION_DISPLAY = ['smallHunt', 'bigHunt'];
 
@@ -171,7 +177,8 @@
     for (const id of HW.ACTION_ORDER) out[id] = 0;
     for (const id of HW.ACTION_ORDER) {
       const a = HW.ACTIONS[id];
-      let n = Math.max(0, Math.min(plan[id] || 0, a.max(state, out)));
+      out[id] = plan[id] || 0;
+      let n = Math.max(0, Math.min(plan[id] || 0, maxFor(state, out, id)));
       if (a.minUnits && n < a.minUnits) n = 0;
       out[id] = n;
     }
@@ -179,7 +186,8 @@
   };
 
   // Small-game hunters stay assigned; a big-game hunt is a one-off gamble chosen each year.
+  // Scouts stay assigned too. Migration is never carried over.
   HW.defaultPlan = function (state, prev) {
-    return HW.clampPlan(state, { smallHunt: prev ? prev.smallHunt || 0 : 0, bigHunt: 0 });
+    return HW.clampPlan(state, { smallHunt: prev ? prev.smallHunt || 0 : 0, scout: prev ? prev.scout || 0 : 0, bigHunt: 0 });
   };
 })(window.HW);
