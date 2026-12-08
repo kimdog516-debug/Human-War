@@ -27,33 +27,30 @@ HW.CONFIG = {
     { id: 'elder',  label: 'Elders',   maxAge: Infinity }
   ],
 
-  // --- Action points per person (doc 2-2) ---
-  actionPoints: { infant: 0, child: 0.5, adult: 1, elder: 0.5 },
+  // --- Gathering work per person (replaces action points, which were removed) ---
+  // Everyone who is not out hunting gathers automatically each year.
+  work: { infant: 0, child: 0.5, adult: 1, elder: 0.5 },
 
   // --- Actions (doc 2-2) ---
   actions: {
     gather: {
-      cost: 1,              // AP per unit
-      step: 0.5,            // AP can be assigned in half steps
-      successRate: 0.9,
-      foodPerAP: 1.3        // design doc: 1.5, lowered so food is tight and hunting matters
+      successRate: 0.85,    // design doc: 0.9, lowered so the game is not too easy
+      foodPerWork: 1.3      // food per adult who stays home (design doc: 1.5)
     },
     // Hunting is split in two (change requested after stage 1).
     // Hunters for both kinds come from the same people; nobody hunts twice in a year.
     hunterGroups: ['adult', 'elder'],   // who can go hunting (adults are picked first)
     elderDeathMultiplier: 2,            // 40+ years old
     smallHunt: {
-      cost: 1,              // AP per hunter
-      successRate: 0.6,     // gathering is 90%
-      foodPerHunter: 2.5,   // gathering gives 1.2 per AP
+      successRate: 0.55,
+      foodPerHunter: 2.5,   // a hunter does not gather that year
       deathRate: 0.01,
       // A trained hunter does better (job 'hunter'):
-      hunterSuccessAdd: 0.15,
-      hunterFoodMultiplier: 1.4,
+      hunterSuccessAdd: 0.2,      // 75%
+      hunterFoodMultiplier: 1.6,  // 4 food
       hunterDeathMultiplier: 0.5
     },
     bigHunt: {
-      cost: 2,              // AP per hunter
       minHunters: 4,        // a party smaller than this can't go
       successRate: 0.25,    // with the minimum party
       successPerExtraHunter: 0.05,
@@ -75,7 +72,7 @@ HW.CONFIG = {
       minAge: 5,
       maxAge: 14,
       extraFood: 0.5,           // child eats 0.5 -> 1.0
-      apMultiplier: 0.5,        // child works 0.5 -> 0.25 AP
+      workMultiplier: 0.5,      // child gathers 0.5 -> 0.25
       quitChanceOnStarvation: 0.5  // in a year someone starves, each apprentice may give up
     },
     list: {
@@ -145,22 +142,22 @@ HW.CONFIG = {
       } },
     { id: 'levant', name: 'Levant', popLimit: 60,
       hunts: {
-        smallHunt: { animal: 'gazelles', successRate: 0.55, foodPerHunter: 2.8 },
+        smallHunt: { animal: 'gazelles', successRate: 0.5, foodPerHunter: 2.8 },
         bigHunt: { animal: 'aurochs', food: 90, successRate: 0.25, deathRate: 0.09 }
       } },
     { id: 'seasia', name: 'Southeast Asian Coast', popLimit: 100,
       hunts: {
-        smallHunt: { animal: 'fish and shellfish', successRate: 0.65, deathRate: 0.005 },
+        smallHunt: { animal: 'fish and shellfish', successRate: 0.6, deathRate: 0.005 },
         bigHunt: { animal: 'Stegodon', food: 110, successRate: 0.2, deathRate: 0.09 }
       } },
     { id: 'europe', name: 'Ice Age Europe', popLimit: 150,
       hunts: {
-        smallHunt: { animal: 'arctic hares', successRate: 0.55 },
+        smallHunt: { animal: 'arctic hares', successRate: 0.5 },
         bigHunt: { animal: 'woolly mammoth', food: 150, successRate: 0.2, deathRate: 0.1 }
       } },
     { id: 'beringia', name: 'Bering Land Bridge', popLimit: 200,
       hunts: {
-        smallHunt: { animal: 'ptarmigans and ground squirrels', successRate: 0.5 },
+        smallHunt: { animal: 'ptarmigans and ground squirrels', successRate: 0.45 },
         bigHunt: { animal: 'steppe bison', food: 130, successRate: 0.25, deathRate: 0.1 }
       } }
   ],

@@ -47,31 +47,37 @@
       stat('Population', pop, `/ ${stage.popLimit}`, pop / stage.popLimit, pop >= stage.popLimit),
       stat('Food stored', fmt(state.food), `/ ${fmt(cap)}`, cap ? state.food / cap : 0, state.food < need),
       stat('Food eaten / year', fmt(need)),
-      stat('Action points', fmt(HW.actionPoints(state.people)))
+      stat('Combat power', fmt(HW.combatPower(state.people)))
     ].join('');
 
     const g = HW.countGroups(state.people);
     const mothers = state.people.filter(p => p.sex === 'F' && HW.fertilityRate(p.age) > 0).length;
     $('groups').innerHTML = [
       ['Infants', g.infant], ['Children', g.child], ['Adults', g.adult], ['Elders', g.elder],
-      ['Men', g.male], ['Women', g.female], ['Women of childbearing age', mothers], ['Combat power', fmt(HW.combatPower(state.people))]
+      ['Men', g.male], ['Women', g.female], ['Women of childbearing age', mothers]
     ].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
   }
 
   function drawPlan(state) {
     const plan = state.plan;
-    const total = HW.actionPoints(state.people);
-    const used = HW.planCost(plan);
-    $('apLeft').textContent = `${fmt(total - used)} of ${fmt(total)} AP left`;
-    $('apUsed').style.width = (total ? used / total * 100 : 0) + '%';
+    const away = HW.planGoers(state, plan).all;
+    const home = state.people.filter(p => !away.has(p.id) && HW.personWork(p) > 0).length;
+    const gather = HW.gatherExpected(state, plan);
+    const g = C.actions.gather;
+    $('apLeft').textContent = `${away.size} away hunting`;
 
-    $('actions').innerHTML = HW.ACTION_DISPLAY.map(id => {
+    const gatherRow = `<div class="act">
+        <span class="name">Gather<small class="animal">automatic</small></span>
+        <div class="stepper"><output>${home}<small>people</small></output></div>
+        <span class="desc">Everyone who stays home gathers. ${Math.round(g.successRate * 100)}% success, ${g.foodPerWork} food per adult (children, elders and apprentices less).</span>
+        <span class="exp">≈ +${fmt(gather)} food</span>
+      </div>`;
+
+    $('actions').innerHTML = gatherRow + HW.ACTION_DISPLAY.map(id => {
       const a = HW.ACTIONS[id];
       const n = plan[id] || 0;
-      // Other actions can borrow AP from gathering (see main.js).
-      const room = id === 'gather' ? plan : Object.assign({}, plan, { gather: 0 });
       const next = n === 0 && a.minUnits ? a.minUnits : n + a.step;
-      const canAdd = a.max(state, room) >= next - 1e-9;
+      const canAdd = a.max(state, plan) >= next;
       return `<div class="act">
         <span class="name">${a.label}${a.animal ? `<small class="animal">${esc(a.animal(state))}</small>` : ''}</span>
         <div class="stepper">
@@ -84,7 +90,7 @@
       </div>`;
     }).join('');
 
-    const gain = HW.ACTION_ORDER.reduce((s, id) => s + HW.ACTIONS[id].expected(state, plan[id] || 0), 0);
+    const gain = gather + HW.ACTION_ORDER.reduce((s, id) => s + HW.ACTIONS[id].expected(state, plan[id] || 0), 0);
     const need = HW.foodNeed(state);
     const after = state.food + gain - need;
     $('forecast').innerHTML = `Expected: <b>+${fmt(gain)}</b> found, <b>−${fmt(need)}</b> eaten, about <b>${fmt(Math.max(0, after))}</b> left.` +
@@ -93,7 +99,7 @@
 
   function drawJobs(state) {
     const A = C.jobs.apprentice;
-    $('jobsNote').textContent = `Apprentices eat +${fmt(A.extraFood)} food and give half the work until they turn 15, then keep the job for life.`;
+    $('jobsNote').textContent = `Apprentices eat +${fmt(A.extraFood)} food and gather half as much until they turn 15, then keep the job for life.`;
     $('jobs').innerHTML = HW.jobIds().map(id => {
       const j = C.jobs.list[id];
       const s = HW.jobSummary(state, id);

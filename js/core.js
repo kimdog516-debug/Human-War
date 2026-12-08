@@ -62,9 +62,9 @@ window.HW = window.HW || {};
   }
 
   // Per-person values. Jobs and apprenticeships (jobs.js) adjust them.
-  function personAP(p) {
-    const base = C.actionPoints[ageGroup(p.age)] || 0;
-    return p.training ? base * C.jobs.apprentice.apMultiplier : base;
+  function personWork(p) {
+    const base = C.work[ageGroup(p.age)] || 0;
+    return p.training ? base * C.jobs.apprentice.workMultiplier : base;
   }
   function personFood(p) {
     const base = C.food.consumption[ageGroup(p.age)] || 0;
@@ -77,7 +77,6 @@ window.HW = window.HW || {};
   }
   const sum = (people, fn) => people.reduce((s, p) => s + fn(p), 0);
 
-  const actionPoints = (people) => sum(people, personAP);
   const combatPower = (people) => sum(people, personCombat) * (1 + HW.toolBonus(people, 'combat'));
 
   function foodNeed(state) {
@@ -136,8 +135,8 @@ window.HW = window.HW || {};
 
   Object.assign(HW, {
     pct,
-    RNG, makeName, createPerson, ageGroup, countGroups, countJob, personAP, personFood,
-    actionPoints, combatPower, foodNeed, foodCap, deathRate, fertilityRate,
+    RNG, makeName, createPerson, ageGroup, countGroups, countJob, personWork, personFood,
+    combatPower, foodNeed, foodCap, deathRate, fertilityRate,
     currentStage, round1, fmt
   });
 })(window.HW);

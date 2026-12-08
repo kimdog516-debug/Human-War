@@ -53,6 +53,7 @@
       const n = ctx.plan[id] || 0;
       if (n > 0) HW.ACTIONS[id].resolve(state, n, ctx);
     }
+    HW.resolveGather(state, ctx);   // everyone who stayed home
     state.food += ctx.food.gathered + ctx.food.hunted;
   };
 

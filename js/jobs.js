@@ -2,7 +2,7 @@
  * Jobs and apprentices.
  * Everyone without a job is a plain tribe member (anyone can gather).
  * A child can start an apprenticeship between age 5 and (15 - the job's minYears).
- * Apprentices eat more and work less (see core.js personAP / personFood).
+ * Apprentices eat more and work less (see core.js personWork / personFood).
  * At 15 they take the job for life.
  */
 (function (HW) {

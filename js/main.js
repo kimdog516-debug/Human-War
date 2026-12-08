@@ -29,17 +29,6 @@
       if (dir < 0 && after < a.minUnits) after = 0;
     }
     plan[id] = Math.max(0, after);
-    const change = plan[id] - before;
-    // Taking AP for another action frees it from gathering first.
-    if (dir > 0 && id !== 'gather') {
-      const total = HW.actionPoints(state.people);
-      const over = HW.planCost(plan) - total;
-      if (over > 0) plan.gather = Math.max(0, plan.gather - Math.ceil(over / HW.ACTIONS.gather.step) * HW.ACTIONS.gather.step);
-    }
-    // Giving AP back to the pool puts it into gathering.
-    if (dir < 0 && id !== 'gather') {
-      plan.gather = (plan.gather || 0) - a.cost * change;
-    }
     state.plan = HW.clampPlan(state, plan);
     commit();
   }
