@@ -35,7 +35,7 @@ HW.CONFIG = {
   actions: {
     gather: {
       successRate: 0.85,    // design doc: 0.9, lowered so the game is not too easy
-      foodPerWork: 1.3      // food per adult who stays home (design doc: 1.5)
+      foodPerWork: 1.35     // food per adult who stays home (design doc: 1.5)
     },
     // Hunting is split in two (change requested after stage 1).
     // Hunters for both kinds come from the same people; nobody hunts twice in a year.
@@ -71,7 +71,7 @@ HW.CONFIG = {
     apprentice: {
       minAge: 5,
       maxAge: 14,
-      extraFood: 0.5,           // child eats 0.5 -> 1.0
+      extraFood: 0.5,           // child eats 0.7 -> 1.2
       workMultiplier: 0.5,      // child gathers 0.5 -> 0.25
       quitChanceOnStarvation: 0.5  // in a year someone starves, each apprentice may give up
     },
@@ -98,7 +98,7 @@ HW.CONFIG = {
 
   // --- Food (doc 2-3) ---
   food: {
-    consumption: { infant: 0.3, child: 0.5, adult: 1, elder: 1 },
+    consumption: { infant: 0.4, child: 0.7, adult: 1, elder: 0.8 },  // design doc: 0.3 / 0.5 / 1 / 1
     storagePerPerson: 3,
     starvationDeathsPerFood: 1,             // 1 death per 1 missing food (rounded up)
     starvationOrder: ['infant', 'elder', 'child', 'adult'] // who dies first
