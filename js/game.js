@@ -44,7 +44,7 @@
     ctx.deaths[cause] = (ctx.deaths[cause] || 0) + 1;
     state.stats.died++;
     state.stats.deathsBy[cause] = (state.stats.deathsBy[cause] || 0) + 1;
-    if (cause === 'hunting') ctx.events.push(`${person.name} (${person.age}) was killed while hunting.`);
+    if (cause === 'hunting') ctx.events.push(`${person.name} (${person.age}) was killed on the hunt.`);
   };
 
   // ---------- Turn phases ----------
@@ -171,6 +171,7 @@
       deaths: {},
       born: 0,
       comingOfAge: [],
+      huntersTaken: new Set(),
       events: []
     };
     for (const phase of HW.TURN_PHASES) phase.run(state, ctx);

@@ -91,6 +91,7 @@ h2 { font-size: 20px; }
 .ap-bar span { display: block; height: 100%; background: var(--ochre); transition: width .2s; }
 .act { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--edge); }
 .act .name { font-weight: 700; font-size: 17px; }
+.act .animal { display: block; font-size: 14px; font-weight: 500; color: var(--clay); }
 .act .desc { font-size: 13px; color: var(--soft); grid-column: 1; }
 .act .exp { font-size: 14px; color: var(--olive); font-weight: 500; }
 .stepper { display: flex; align-items: center; gap: 6px; grid-row: span 3; grid-column: 2; grid-row-start: 1; }

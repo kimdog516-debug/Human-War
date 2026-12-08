@@ -38,13 +38,24 @@ HW.CONFIG = {
       successRate: 0.9,
       foodPerAP: 1.5
     },
-    hunt: {
+    // Hunting is split in two (change requested after stage 1).
+    // Hunters for both kinds come from the same people; nobody hunts twice in a year.
+    hunterGroups: ['adult', 'elder'],   // who can go hunting (adults are picked first)
+    elderDeathMultiplier: 2,            // 40+ years old
+    smallHunt: {
+      cost: 1,              // AP per hunter
+      successRate: 0.6,     // gathering is 90%
+      foodPerHunter: 2.5,   // gathering gives 1.5 per AP
+      deathRate: 0.01
+    },
+    bigHunt: {
       cost: 2,              // AP per hunter
-      successRate: 0.5,
-      foodPerHunter: 4,
-      deathRate: 0.03,
-      elderDeathMultiplier: 2,  // 40+ years old
-      eligibleGroups: ['adult', 'elder'] // who can go hunting (adults are picked first)
+      minHunters: 4,        // a party smaller than this can't go
+      successRate: 0.25,    // with the minimum party
+      successPerExtraHunter: 0.05,
+      maxSuccessRate: 0.6,
+      food: 60,             // one big animal, shared by the whole tribe (each stage sets its own)
+      deathRate: 0.08       // per hunter, every hunt
     }
   },
 
@@ -84,12 +95,34 @@ HW.CONFIG = {
   },
 
   // --- Stages (doc 5) --- only the savanna is playable in stage 1
+  // Each stage has its own animals (real fauna of that place and time).
+  // Numbers left out use the defaults in actions.smallHunt / actions.bigHunt.
   stages: [
-    { id: 'savanna',   name: 'East African Savanna', popLimit: 30 },
-    { id: 'levant',    name: 'Levant',               popLimit: 60 },
-    { id: 'seasia',    name: 'Southeast Asian Coast', popLimit: 100 },
-    { id: 'europe',    name: 'Ice Age Europe',       popLimit: 150 },
-    { id: 'beringia',  name: 'Bering Land Bridge',   popLimit: 200 }
+    { id: 'savanna', name: 'East African Savanna', popLimit: 30,
+      hunts: {
+        smallHunt: { animal: 'hares and dik-diks' },
+        bigHunt: { animal: 'giant buffalo', food: 80, successRate: 0.3, deathRate: 0.08 }
+      } },
+    { id: 'levant', name: 'Levant', popLimit: 60,
+      hunts: {
+        smallHunt: { animal: 'gazelles', successRate: 0.55, foodPerHunter: 2.8 },
+        bigHunt: { animal: 'aurochs', food: 90, successRate: 0.25, deathRate: 0.09 }
+      } },
+    { id: 'seasia', name: 'Southeast Asian Coast', popLimit: 100,
+      hunts: {
+        smallHunt: { animal: 'fish and shellfish', successRate: 0.65, deathRate: 0.005 },
+        bigHunt: { animal: 'Stegodon', food: 110, successRate: 0.2, deathRate: 0.09 }
+      } },
+    { id: 'europe', name: 'Ice Age Europe', popLimit: 150,
+      hunts: {
+        smallHunt: { animal: 'arctic hares', successRate: 0.55 },
+        bigHunt: { animal: 'woolly mammoth', food: 150, successRate: 0.2, deathRate: 0.1 }
+      } },
+    { id: 'beringia', name: 'Bering Land Bridge', popLimit: 200,
+      hunts: {
+        smallHunt: { animal: 'ptarmigans and ground squirrels', successRate: 0.5 },
+        bigHunt: { animal: 'steppe bison', food: 130, successRate: 0.25, deathRate: 0.1 }
+      } }
   ],
 
   // --- UI ---

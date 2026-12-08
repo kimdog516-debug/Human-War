@@ -65,20 +65,21 @@
     $('apLeft').textContent = `${fmt(total - used)} of ${fmt(total)} AP left`;
     $('apUsed').style.width = (total ? used / total * 100 : 0) + '%';
 
-    $('actions').innerHTML = HW.ACTION_ORDER.slice().reverse().map(id => {
+    $('actions').innerHTML = HW.ACTION_DISPLAY.map(id => {
       const a = HW.ACTIONS[id];
       const n = plan[id] || 0;
       // Other actions can borrow AP from gathering (see main.js).
       const room = id === 'gather' ? plan : Object.assign({}, plan, { gather: 0 });
-      const canAdd = a.max(state, room) >= n + a.step - 1e-9;
+      const next = n === 0 && a.minUnits ? a.minUnits : n + a.step;
+      const canAdd = a.max(state, room) >= next - 1e-9;
       return `<div class="act">
-        <span class="name">${a.label}</span>
+        <span class="name">${a.label}${a.animal ? `<small class="animal">${esc(a.animal(state))}</small>` : ''}</span>
         <div class="stepper">
           <button type="button" data-act="${id}" data-d="-1" aria-label="Less ${a.label}" ${n <= 0 ? 'disabled' : ''}>−</button>
           <output>${fmt(n)}<small>${a.unitLabel}</small></output>
           <button type="button" data-act="${id}" data-d="1" aria-label="More ${a.label}" ${canAdd ? '' : 'disabled'}>+</button>
         </div>
-        <span class="desc">${a.describe()}</span>
+        <span class="desc">${a.describe(state, n)}</span>
         <span class="exp">≈ +${fmt(a.expected(state, n))} food</span>
       </div>`;
     }).join('');

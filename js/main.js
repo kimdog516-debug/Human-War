@@ -21,7 +21,15 @@
   function changeAction(id, dir) {
     const a = HW.ACTIONS[id];
     const plan = Object.assign({}, state.plan);
-    plan[id] = Math.max(0, (plan[id] || 0) + dir * a.step);
+    const before = plan[id] || 0;
+    let after = before + dir * a.step;
+    // Big-game parties jump straight between 0 and the minimum size.
+    if (a.minUnits) {
+      if (dir > 0 && before < a.minUnits) after = a.minUnits;
+      if (dir < 0 && after < a.minUnits) after = 0;
+    }
+    plan[id] = Math.max(0, after);
+    const change = plan[id] - before;
     // Taking AP for another action frees it from gathering first.
     if (dir > 0 && id !== 'gather') {
       const total = HW.actionPoints(state.people);
@@ -30,7 +38,7 @@
     }
     // Giving AP back to the pool puts it into gathering.
     if (dir < 0 && id !== 'gather') {
-      plan.gather = (plan.gather || 0) + a.cost * a.step;
+      plan.gather = (plan.gather || 0) - a.cost * change;
     }
     state.plan = HW.clampPlan(state, plan);
     commit();

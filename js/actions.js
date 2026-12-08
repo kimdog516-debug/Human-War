@@ -11,10 +11,51 @@
   const C = HW.CONFIG;
   const { RNG } = HW;
 
+  const HUNTS = ['bigHunt', 'smallHunt'];
+
+  // Hunt numbers for the current stage: defaults merged with the stage's own animals.
+  HW.huntConfig = function (state, id) {
+    const stage = HW.currentStage(state);
+    return Object.assign({}, C.actions[id], (stage.hunts && stage.hunts[id]) || {});
+  };
+
   function hunterPool(state) {
-    const eligible = C.actions.hunt.eligibleGroups;
+    const eligible = C.actions.hunterGroups;
     return state.people.filter(p => eligible.includes(HW.ageGroup(p.age)));
   }
+
+  // People already sent on the other kind of hunt.
+  function huntersUsed(plan, skip) {
+    return HUNTS.reduce((n, id) => n + (id === skip ? 0 : (plan[id] || 0)), 0);
+  }
+
+  // Pick hunters: adults first, elders only when there are not enough adults.
+  // `taken` holds people already picked for another hunt this year.
+  function pickHunters(state, n, taken) {
+    const pool = hunterPool(state).filter(p => !taken.has(p.id));
+    const adults = RNG.shuffle(pool.filter(p => HW.ageGroup(p.age) === 'adult'));
+    const elders = RNG.shuffle(pool.filter(p => HW.ageGroup(p.age) !== 'adult'));
+    const hunters = adults.concat(elders).slice(0, n);
+    for (const p of hunters) taken.add(p.id);
+    return hunters;
+  }
+
+  function huntMax(action, state, plan) {
+    const used = HW.planCost(plan, action.id);
+    const byAP = Math.floor((HW.actionPoints(state.people) - used) / action.cost + 1e-9);
+    const byPeople = hunterPool(state).length - huntersUsed(plan, action.id);
+    const max = Math.max(0, Math.min(byAP, byPeople));
+    return max < (action.minUnits || 0) ? 0 : max;
+  }
+
+  function huntDeaths(state, ctx, hunters, rate) {
+    for (const p of hunters) {
+      const risk = rate * (p.age >= C.mortality.elderStartAge ? C.actions.elderDeathMultiplier : 1);
+      if (RNG.chance(risk)) HW.killPerson(state, ctx, p, 'hunting');
+    }
+  }
+
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   HW.ACTIONS = {
     gather: {
@@ -50,51 +91,81 @@
       }
     },
 
-    hunt: {
-      id: 'hunt',
-      label: 'Hunt',
+    smallHunt: {
+      id: 'smallHunt',
+      label: 'Hunt small game',
+      animal: (state) => HW.huntConfig(state, 'smallHunt').animal,
       unitLabel: 'hunters',
-      cost: C.actions.hunt.cost,
+      cost: C.actions.smallHunt.cost,
       step: 1,
-      max(state, plan) {
-        const used = HW.planCost(plan, 'hunt');
-        const byAP = Math.floor((HW.actionPoints(state.people) - used) / this.cost + 1e-9);
-        return Math.max(0, Math.min(byAP, hunterPool(state).length));
-      },
+      max(state, plan) { return huntMax(this, state, plan); },
       expected(state, n) {
-        const h = C.actions.hunt;
+        const h = HW.huntConfig(state, 'smallHunt');
         return n * h.foodPerHunter * h.successRate * HW.modifiers.huntEfficiency(state);
       },
-      describe() {
-        const h = C.actions.hunt;
-        return `${h.cost} AP each, ${Math.round(h.successRate * 100)}% success, ${h.foodPerHunter} food, ${Math.round(h.deathRate * 100)}% death risk`;
+      describe(state) {
+        const h = HW.huntConfig(state, 'smallHunt');
+        return `${h.cost} AP each, ${Math.round(h.successRate * 100)}% success, ${h.foodPerHunter} food each, ${Math.round(h.deathRate * 100)}% death risk`;
       },
       resolve(state, n, ctx) {
-        const h = C.actions.hunt;
+        const h = HW.huntConfig(state, 'smallHunt');
         const eff = HW.modifiers.huntEfficiency(state);
-        // Adults go first; elders only when there are not enough adults.
-        const pool = hunterPool(state);
-        const adults = RNG.shuffle(pool.filter(p => HW.ageGroup(p.age) === 'adult'));
-        const elders = RNG.shuffle(pool.filter(p => HW.ageGroup(p.age) !== 'adult'));
-        const hunters = adults.concat(elders).slice(0, n);
-        let food = 0, successes = 0;
+        const hunters = pickHunters(state, n, ctx.huntersTaken);
+        let food = 0, kills = 0;
         for (const p of hunters) {
-          if (RNG.chance(h.successRate)) { food += h.foodPerHunter * eff; successes++; }
-          const risk = h.deathRate * (p.age >= C.mortality.elderStartAge ? h.elderDeathMultiplier : 1);
-          if (RNG.chance(risk)) HW.killPerson(state, ctx, p, 'hunting');
+          if (RNG.chance(h.successRate)) { food += h.foodPerHunter * eff; kills++; }
         }
+        huntDeaths(state, ctx, hunters, h.deathRate);
         ctx.food.hunted += food;
         if (hunters.length) {
-          ctx.events.push(successes === 0
-            ? `The hunt failed: ${hunters.length} hunter${hunters.length > 1 ? 's' : ''} brought nothing back.`
-            : `Hunt: ${successes} of ${hunters.length} hunters made a kill (+${HW.fmt(food)} food).`);
+          ctx.events.push(kills === 0
+            ? `Small game: ${plural(hunters.length, 'hunter')} caught no ${h.animal}.`
+            : `Small game: ${kills} of ${plural(hunters.length, 'hunter')} caught ${h.animal} (+${HW.fmt(food)} food).`);
         }
+      }
+    },
+
+    bigHunt: {
+      id: 'bigHunt',
+      label: 'Hunt big game',
+      animal: (state) => HW.huntConfig(state, 'bigHunt').animal,
+      unitLabel: 'hunters',
+      cost: C.actions.bigHunt.cost,
+      step: 1,
+      minUnits: C.actions.bigHunt.minHunters,
+      max(state, plan) { return huntMax(this, state, plan); },
+      successRate(state, n) {
+        const h = HW.huntConfig(state, 'bigHunt');
+        if (n < h.minHunters) return 0;
+        return Math.min(h.maxSuccessRate, h.successRate + (n - h.minHunters) * h.successPerExtraHunter);
+      },
+      expected(state, n) {
+        return this.successRate(state, n) * HW.huntConfig(state, 'bigHunt').food * HW.modifiers.huntEfficiency(state);
+      },
+      describe(state, n) {
+        const h = HW.huntConfig(state, 'bigHunt');
+        const rate = this.successRate(state, Math.max(n || 0, h.minHunters));
+        return `${h.cost} AP each, at least ${h.minHunters} hunters. ${Math.round(rate * 100)}% success for ${h.food} food, ${Math.round(h.deathRate * 100)}% death risk each`;
+      },
+      resolve(state, n, ctx) {
+        const h = HW.huntConfig(state, 'bigHunt');
+        const hunters = pickHunters(state, n, ctx.huntersTaken);
+        if (hunters.length < h.minHunters) return;
+        const win = RNG.chance(this.successRate(state, hunters.length));
+        const food = win ? h.food * HW.modifiers.huntEfficiency(state) : 0;
+        huntDeaths(state, ctx, hunters, h.deathRate);
+        ctx.food.hunted += food;
+        ctx.events.push(win
+          ? `Big game: ${plural(hunters.length, 'hunter')} brought down a ${h.animal}! +${HW.fmt(food)} food.`
+          : `Big game: ${plural(hunters.length, 'hunter')} chased a ${h.animal} and failed.`);
       }
     }
   };
 
   // Order the actions are resolved in each turn.
-  HW.ACTION_ORDER = ['hunt', 'gather'];
+  HW.ACTION_ORDER = ['bigHunt', 'smallHunt', 'gather'];
+  // Order the actions are shown in.
+  HW.ACTION_DISPLAY = ['gather', 'smallHunt', 'bigHunt'];
 
   // AP used by every action in the plan except `skip`.
   HW.planCost = function (plan, skip) {
@@ -114,14 +185,19 @@
       const a = HW.ACTIONS[id];
       const want = Math.max(0, plan[id] || 0);
       const max = a.max(state, out);
-      out[id] = Math.floor(Math.min(want, max) / a.step + 1e-9) * a.step;
+      let n = Math.floor(Math.min(want, max) / a.step + 1e-9) * a.step;
+      if (a.minUnits && n < a.minUnits) n = 0;
+      out[id] = n;
     }
     return out;
   };
 
   // Default plan: everyone gathers, no hunters.
   HW.defaultPlan = function (state, prev) {
-    const plan = HW.clampPlan(state, { hunt: prev ? prev.hunt : 0, gather: 0 });
+    const keep = { gather: 0 };
+    // Small-game hunters stay assigned; a big-game hunt is a one-off gamble chosen each year.
+    keep.smallHunt = prev ? prev.smallHunt || 0 : 0;
+    const plan = HW.clampPlan(state, keep);
     plan.gather = Math.floor(HW.ACTIONS.gather.max(state, plan) / HW.ACTIONS.gather.step + 1e-9) * HW.ACTIONS.gather.step;
     return plan;
   };
