@@ -100,6 +100,8 @@ h2 { font-size: 20px; }
 .stepper button:disabled { opacity: .35; cursor: default; }
 .stepper output { min-width: 3.4em; text-align: center; font-weight: 800; font-size: 20px; line-height: 1.1; }
 .stepper output small { display: block; font-size: 12px; font-weight: 500; color: var(--soft); }
+.job .exp { grid-column: 1 / -1; color: var(--soft); font-weight: 400; font-size: 13px; }
+.jobs-note { font-size: 14px; color: var(--soft); margin: 6px 0 0; }
 .forecast { font-size: 14px; margin: 12px 0; color: var(--soft); }
 .forecast b { color: var(--ink); }
 .forecast .bad { color: var(--clay); font-weight: 700; }

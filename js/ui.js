@@ -91,6 +91,25 @@
       (after < 0 ? ` <span class="bad">Not enough food: people may starve.</span>` : '');
   }
 
+  function drawJobs(state) {
+    const A = C.jobs.apprentice;
+    $('jobsNote').textContent = `Apprentices eat +${fmt(A.extraFood)} food and give half the work until they turn 15, then keep the job for life.`;
+    $('jobs').innerHTML = HW.jobIds().map(id => {
+      const j = C.jobs.list[id];
+      const s = HW.jobSummary(state, id);
+      return `<div class="act job">
+        <span class="name">${esc(j.label)}<small class="animal">${s.trained} trained · ${s.training} in training</small></span>
+        <div class="stepper">
+          <button type="button" data-job="${id}" data-d="-1" aria-label="Stop one ${esc(j.label)} apprentice" ${s.training ? '' : 'disabled'}>−</button>
+          <output>${s.training}<small>learning</small></output>
+          <button type="button" data-job="${id}" data-d="1" aria-label="Start a ${esc(j.label)} apprentice" ${s.candidates ? '' : 'disabled'}>+</button>
+        </div>
+        <span class="desc">${esc(j.about)}.</span>
+        <span class="exp">${j.minYears} years, start by age ${HW.lastStartAge(id)} · ${s.candidates} can start</span>
+      </div>`;
+    }).join('');
+  }
+
   function drawLog(state) {
     const items = state.log.slice().reverse();
     let latestDone = false;
@@ -106,9 +125,11 @@
   function drawRoster(state) {
     const people = state.people.slice().sort((a, b) => b.age - a.age);
     $('rosterTitle').textContent = `Tribe members (${people.length})`;
-    const groupLabel = { infant: 'Infant', child: 'Child', adult: 'Adult', elder: 'Elder' };
+    const role = (p) => p.job ? HW.jobLabel(p.job)
+      : p.training ? `${HW.jobLabel(p.training.job)} apprentice`
+      : HW.ageGroup(p.age) === 'infant' ? 'Infant' : HW.ageGroup(p.age) === 'child' ? 'Child' : 'Member';
     $('roster').innerHTML = people.map(p =>
-      `<tr><td>${esc(p.name)}</td><td>${p.sex === 'M' ? 'Male' : 'Female'}</td><td class="num">${p.age}</td><td>${esc(groupLabel[HW.ageGroup(p.age)])}</td></tr>`
+      `<tr><td>${esc(p.name)}</td><td>${p.sex === 'M' ? 'Male' : 'Female'}</td><td class="num">${p.age}</td><td>${esc(role(p))}</td></tr>`
     ).join('');
   }
 
@@ -118,6 +139,7 @@
     drawScene(state);
     drawStats(state);
     drawPlan(state);
+    drawJobs(state);
     drawLog(state);
     drawRoster(state);
     $('endTurnBtn').disabled = state.over;

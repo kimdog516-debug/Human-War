@@ -63,6 +63,16 @@
     if (b && !b.disabled) changeAction(b.dataset.act, Number(b.dataset.d));
   });
 
+  $('jobs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-job]');
+    if (!b || b.disabled || state.over) return;
+    if (Number(b.dataset.d) > 0) HW.startApprentice(state, b.dataset.job);
+    else HW.cancelApprentice(state, b.dataset.job);
+    // Apprentices work less, so the plan may no longer fit.
+    state.plan = HW.defaultPlan(state, state.plan);
+    commit();
+  });
+
   $('plan').addEventListener('submit', (e) => {
     e.preventDefault();
     if (state.over) return;

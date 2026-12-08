@@ -41,7 +41,8 @@ window.HW = window.HW || {};
       name: makeName(sex),
       sex,               // 'M' | 'F'
       age,
-      job: null,         // stage 2: chosen at 15, never changes
+      job: null,         // set when an apprenticeship ends at 15; never changes
+      training: null,    // { job, years } while an apprentice
       born: state.year   // year of birth (or join year for founders)
     };
   }
@@ -60,20 +61,39 @@ window.HW = window.HW || {};
     return out;
   }
 
-  // Sum a per-age-group table (action points, food, combat) over people.
-  function sumByGroup(people, table) {
-    let s = 0;
-    for (const p of people) s += table[ageGroup(p.age)] || 0;
-    return s;
+  // Per-person values. Jobs and apprenticeships (jobs.js) adjust them.
+  function personAP(p) {
+    const base = C.actionPoints[ageGroup(p.age)] || 0;
+    return p.training ? base * C.jobs.apprentice.apMultiplier : base;
   }
+  function personFood(p) {
+    const base = C.food.consumption[ageGroup(p.age)] || 0;
+    return p.training ? base + C.jobs.apprentice.extraFood : base;
+  }
+  function personCombat(p) {
+    const job = p.job && C.jobs.list[p.job];
+    if (job && job.combat != null && ageGroup(p.age) !== 'elder') return job.combat;
+    return C.combat[ageGroup(p.age)] || 0;
+  }
+  const sum = (people, fn) => people.reduce((s, p) => s + fn(p), 0);
 
-  const actionPoints = (people) => sumByGroup(people, C.actionPoints);
-  const combatPower  = (people) => sumByGroup(people, C.combat);   // jobs/tools add to this in stage 2
+  const actionPoints = (people) => sum(people, personAP);
+  const combatPower = (people) => sum(people, personCombat) * (1 + HW.toolBonus(people, 'combat'));
 
   function foodNeed(state) {
     // Stage 2+: cold and alliance multipliers plug in here via HW.modifiers.
-    return sumByGroup(state.people, C.food.consumption) * HW.modifiers.foodConsumption(state);
+    return sum(state.people, personFood) * HW.modifiers.foodConsumption(state);
   }
+
+  const countJob = (people, job) => people.filter(p => p.job === job).length;
+
+  // Toolmaker bonus: +x per toolmaker, capped (doc 2-2, 2-4).
+  HW.toolBonus = function (people, kind) {
+    const t = C.jobs.list.toolmaker;
+    const n = countJob(people, 'toolmaker');
+    if (kind === 'combat') return n * t.combatPer;
+    return Math.min(t.maxEfficiency, n * t.efficiencyPer);
+  };
 
   function foodCap(state) {
     return state.people.length * C.food.storagePerPerson;
@@ -100,8 +120,8 @@ window.HW = window.HW || {};
   // Modifiers that later stages (jobs, cold, alliances, species bonuses) will change.
   HW.modifiers = {
     foodConsumption: () => 1,
-    gatherEfficiency: () => 1,
-    huntEfficiency: () => 1,
+    gatherEfficiency: (state) => 1 + HW.toolBonus(state.people, 'work'),
+    huntEfficiency: (state) => 1 + HW.toolBonus(state.people, 'work'),
     birthRateBonus: () => 0,
     deathRateBonus: () => 0
   };
@@ -112,8 +132,11 @@ window.HW = window.HW || {};
     return Number.isInteger(r) ? String(r) : r.toFixed(1);
   };
 
+  const pct = (x) => `${Math.round(x * 1000) / 10}%`;
+
   Object.assign(HW, {
-    RNG, makeName, createPerson, ageGroup, countGroups, sumByGroup,
+    pct,
+    RNG, makeName, createPerson, ageGroup, countGroups, countJob, personAP, personFood,
     actionPoints, combatPower, foodNeed, foodCap, deathRate, fertilityRate,
     currentStage, round1, fmt
   });

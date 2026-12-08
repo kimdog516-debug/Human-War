@@ -36,7 +36,7 @@ HW.CONFIG = {
       cost: 1,              // AP per unit
       step: 0.5,            // AP can be assigned in half steps
       successRate: 0.9,
-      foodPerAP: 1.5
+      foodPerAP: 1.3        // design doc: 1.5, lowered so food is tight and hunting matters
     },
     // Hunting is split in two (change requested after stage 1).
     // Hunters for both kinds come from the same people; nobody hunts twice in a year.
@@ -45,17 +45,57 @@ HW.CONFIG = {
     smallHunt: {
       cost: 1,              // AP per hunter
       successRate: 0.6,     // gathering is 90%
-      foodPerHunter: 2.5,   // gathering gives 1.5 per AP
-      deathRate: 0.01
+      foodPerHunter: 2.5,   // gathering gives 1.2 per AP
+      deathRate: 0.01,
+      // A trained hunter does better (job 'hunter'):
+      hunterSuccessAdd: 0.15,
+      hunterFoodMultiplier: 1.4,
+      hunterDeathMultiplier: 0.5
     },
     bigHunt: {
       cost: 2,              // AP per hunter
       minHunters: 4,        // a party smaller than this can't go
       successRate: 0.25,    // with the minimum party
       successPerExtraHunter: 0.05,
-      maxSuccessRate: 0.6,
+      maxSuccessRate: 0.7,
+      onlyJob: 'hunter',    // only trained hunters can go on a big-game hunt
       food: 60,             // one big animal, shared by the whole tribe (each stage sets its own)
-      deathRate: 0.08       // per hunter, every hunt
+      deathRate: 0.08,      // per hunter, every hunt
+      hunterDeathMultiplier: 1
+    }
+  },
+
+  // --- Jobs and apprentices (change requested after stage 1) ---
+  // There is no gatherer job: everyone without a job is a tribe member and can gather.
+  // A child aged 5-14 can be made an apprentice. Apprentices eat more and work less.
+  // Each job has its own minimum apprenticeship (minYears), so it must start by age 15 - minYears.
+  // At 15 the apprentice takes the job for life.
+  jobs: {
+    apprentice: {
+      minAge: 5,
+      maxAge: 14,
+      extraFood: 0.5,           // child eats 0.5 -> 1.0
+      apMultiplier: 0.5,        // child works 0.5 -> 0.25 AP
+      quitChanceOnStarvation: 0.5  // in a year someone starves, each apprentice may give up
+    },
+    list: {
+      hunter: {
+        label: 'Hunter', enabled: true, combat: 1.5, minYears: 3,   // start by age 12
+        about: 'The only ones who can hunt big game. Better at small game with half the risk, combat 1.5'
+      },
+      toolmaker: {
+        label: 'Toolmaker', enabled: true, minYears: 5,             // start by age 10
+        efficiencyPer: 0.05, maxEfficiency: 0.3, combatPer: 0.03,
+        about: '+5% gathering and hunting food each (max +30%), +3% combat. Needed to migrate later'
+      },
+      scout: {
+        label: 'Scout', enabled: false, minYears: 2,   // stage 2: scouting (only scouts can scout)
+        about: 'Cheaper scouting, reveals the next land'
+      },
+      shaman: {
+        label: 'Shaman', enabled: false,  // stage 4: from age 40, predictions
+        about: 'More births, fewer deaths, predicts disasters'
+      }
     }
   },
 

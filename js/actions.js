@@ -19,9 +19,9 @@
     return Object.assign({}, C.actions[id], (stage.hunts && stage.hunts[id]) || {});
   };
 
-  function hunterPool(state) {
+  function hunterPool(state, job) {
     const eligible = C.actions.hunterGroups;
-    return state.people.filter(p => eligible.includes(HW.ageGroup(p.age)));
+    return state.people.filter(p => eligible.includes(HW.ageGroup(p.age)) && (!job || p.job === job));
   }
 
   // People already sent on the other kind of hunt.
@@ -29,13 +29,12 @@
     return HUNTS.reduce((n, id) => n + (id === skip ? 0 : (plan[id] || 0)), 0);
   }
 
-  // Pick hunters: adults first, elders only when there are not enough adults.
+  // Pick hunters: trained hunters first, then other adults, elders only when needed.
   // `taken` holds people already picked for another hunt this year.
-  function pickHunters(state, n, taken) {
-    const pool = hunterPool(state).filter(p => !taken.has(p.id));
-    const adults = RNG.shuffle(pool.filter(p => HW.ageGroup(p.age) === 'adult'));
-    const elders = RNG.shuffle(pool.filter(p => HW.ageGroup(p.age) !== 'adult'));
-    const hunters = adults.concat(elders).slice(0, n);
+  function pickHunters(state, n, taken, job) {
+    const pool = hunterPool(state, job).filter(p => !taken.has(p.id));
+    const rank = (p) => (p.job === 'hunter' ? 0 : 2) + (HW.ageGroup(p.age) === 'adult' ? 0 : 1);
+    const hunters = RNG.shuffle(pool).sort((a, b) => rank(a) - rank(b)).slice(0, n);
     for (const p of hunters) taken.add(p.id);
     return hunters;
   }
@@ -43,14 +42,26 @@
   function huntMax(action, state, plan) {
     const used = HW.planCost(plan, action.id);
     const byAP = Math.floor((HW.actionPoints(state.people) - used) / action.cost + 1e-9);
-    const byPeople = hunterPool(state).length - huntersUsed(plan, action.id);
+    const job = HW.huntConfig(state, action.id).onlyJob;
+    // Big game takes its people first; small game gets everyone left.
+    const byPeople = job ? hunterPool(state, job).length
+      : hunterPool(state).length - huntersUsed(plan, action.id);
     const max = Math.max(0, Math.min(byAP, byPeople));
     return max < (action.minUnits || 0) ? 0 : max;
   }
 
-  function huntDeaths(state, ctx, hunters, rate) {
+  // How many trained hunters would go if n people were sent (they are picked first).
+  function trainedAvailable(state, plan, id) {
+    const all = hunterPool(state).filter(p => p.job === 'hunter').length;
+    // Big-game parties pick first, so small game gets what is left.
+    const before = id === 'smallHunt' ? Math.min(all, plan.bigHunt || 0) : 0;
+    return all - before;
+  }
+
+  function huntDeaths(state, ctx, hunters, h) {
     for (const p of hunters) {
-      const risk = rate * (p.age >= C.mortality.elderStartAge ? C.actions.elderDeathMultiplier : 1);
+      let risk = h.deathRate * (p.age >= C.mortality.elderStartAge ? C.actions.elderDeathMultiplier : 1);
+      if (p.job === 'hunter') risk *= h.hunterDeathMultiplier;
       if (RNG.chance(risk)) HW.killPerson(state, ctx, p, 'hunting');
     }
   }
@@ -99,13 +110,15 @@
       cost: C.actions.smallHunt.cost,
       step: 1,
       max(state, plan) { return huntMax(this, state, plan); },
-      expected(state, n) {
+      expected(state, n, plan) {
         const h = HW.huntConfig(state, 'smallHunt');
-        return n * h.foodPerHunter * h.successRate * HW.modifiers.huntEfficiency(state);
+        const pros = Math.min(n, trainedAvailable(state, plan || state.plan, 'smallHunt'));
+        const proFood = Math.min(1, h.successRate + h.hunterSuccessAdd) * h.foodPerHunter * h.hunterFoodMultiplier;
+        return (pros * proFood + (n - pros) * h.successRate * h.foodPerHunter) * HW.modifiers.huntEfficiency(state);
       },
       describe(state) {
         const h = HW.huntConfig(state, 'smallHunt');
-        return `${h.cost} AP each, ${Math.round(h.successRate * 100)}% success, ${h.foodPerHunter} food each, ${Math.round(h.deathRate * 100)}% death risk`;
+        return `${h.cost} AP each, ${Math.round(h.successRate * 100)}% success, ${h.foodPerHunter} food each, ${HW.pct(h.deathRate)} death risk. Hunters do better.`;
       },
       resolve(state, n, ctx) {
         const h = HW.huntConfig(state, 'smallHunt');
@@ -113,9 +126,11 @@
         const hunters = pickHunters(state, n, ctx.huntersTaken);
         let food = 0, kills = 0;
         for (const p of hunters) {
-          if (RNG.chance(h.successRate)) { food += h.foodPerHunter * eff; kills++; }
+          const pro = p.job === 'hunter';
+          const rate = pro ? Math.min(1, h.successRate + h.hunterSuccessAdd) : h.successRate;
+          if (RNG.chance(rate)) { food += h.foodPerHunter * (pro ? h.hunterFoodMultiplier : 1) * eff; kills++; }
         }
-        huntDeaths(state, ctx, hunters, h.deathRate);
+        huntDeaths(state, ctx, hunters, h);
         ctx.food.hunted += food;
         if (hunters.length) {
           ctx.events.push(kills === 0
@@ -145,15 +160,16 @@
       describe(state, n) {
         const h = HW.huntConfig(state, 'bigHunt');
         const rate = this.successRate(state, Math.max(n || 0, h.minHunters));
-        return `${h.cost} AP each, at least ${h.minHunters} hunters. ${Math.round(rate * 100)}% success for ${h.food} food, ${Math.round(h.deathRate * 100)}% death risk each`;
+        const have = hunterPool(state, h.onlyJob).length;
+        return `Trained hunters only (you have ${have}, need ${h.minHunters}+). ${h.cost} AP each, ${Math.round(rate * 100)}% success for ${h.food} food, ${HW.pct(h.deathRate)} death risk each`;
       },
       resolve(state, n, ctx) {
         const h = HW.huntConfig(state, 'bigHunt');
-        const hunters = pickHunters(state, n, ctx.huntersTaken);
+        const hunters = pickHunters(state, n, ctx.huntersTaken, h.onlyJob);
         if (hunters.length < h.minHunters) return;
         const win = RNG.chance(this.successRate(state, hunters.length));
         const food = win ? h.food * HW.modifiers.huntEfficiency(state) : 0;
-        huntDeaths(state, ctx, hunters, h.deathRate);
+        huntDeaths(state, ctx, hunters, h);
         ctx.food.hunted += food;
         ctx.events.push(win
           ? `Big game: ${plural(hunters.length, 'hunter')} brought down a ${h.animal}! +${HW.fmt(food)} food.`

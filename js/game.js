@@ -73,7 +73,10 @@
         toDie--;
       }
     }
-    if (ctx.deaths.starvation) ctx.events.push(`Food ran out: ${ctx.deaths.starvation} starved.`);
+    if (ctx.deaths.starvation) {
+      ctx.events.push(`Food ran out: ${ctx.deaths.starvation} starved.`);
+      HW.jobsOnStarvation(state, ctx);
+    }
   };
 
   const phaseNaturalDeath = (state, ctx) => {
@@ -86,10 +89,11 @@
   const phaseAging = (state, ctx) => {
     for (const p of state.people) {
       p.age++;
-      if (p.age === 15) ctx.comingOfAge.push(p);   // stage 2: choose a job here
+      if (p.age === 15 && !p.training) ctx.comingOfAge.push(p);
     }
+    HW.jobsOnAging(state, ctx);
     if (ctx.comingOfAge.length) {
-      ctx.events.push(`${ctx.comingOfAge.map(p => p.name).join(', ')} came of age.`);
+      ctx.events.push(`${ctx.comingOfAge.map(p => p.name).join(', ')} came of age as tribe member${ctx.comingOfAge.length > 1 ? 's' : ''}.`);
     }
   };
 
