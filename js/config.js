@@ -121,9 +121,9 @@ HW.CONFIG = {
 
   // --- Migration (doc 2-2, 5) --- the whole tribe moves; no hunting or gathering that year
   migration: {
-    baseDeath: 0.5,
+    baseDeath: 0.3,             // design doc: 0.5, lowered (change requested)
     reductionPer10Over: 0.05,   // -5% for each 10% of scouting above the requirement
-    minDeath: 0.3
+    minDeath: 0.1               // design doc: 0.3
   },
 
   // --- Food (doc 2-3) ---
@@ -202,7 +202,7 @@ HW.CONFIG = {
   ],
 
   // Crossing into the Americas wins the game (doc 5).
-  finalMigration: { name: 'the Americas', requires: { scouting: 80, toolmakers: 5, hunters: 15 }, baseDeath: 0.6 },
+  finalMigration: { name: 'the Americas', requires: { scouting: 80, toolmakers: 5, hunters: 15 }, baseDeath: 0.4 }  // design doc: 0.6,
 
   // --- UI ---
   ui: {
