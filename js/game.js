@@ -25,7 +25,6 @@
         merged: [], defeated: [], done: {},  // species met, per land
         encounter: null, alliance: false, forcedMigration: false,
         schedule: [], lastDisaster: null, volcanoUsed: false, drought: 0, winter: 0,
-        successorId: null, vacancy: false,
         fullYears: 0, stagesReached: 1, floresMigration: false
       },
       over: false,
@@ -59,12 +58,7 @@
     state.stats.died++;
     state.stats.deathsBy[cause] = (state.stats.deathsBy[cause] || 0) + 1;
     if (cause === 'hunting') ctx.events.push(`${person.name} (${person.age}) was killed on the hunt.`);
-    if (person.job === 'shaman') {
-      state.fx.vacancy = true;
-      ctx.events.push(`The shaman ${person.name} has died.`);
-      HW.shamanSuccession(state, ctx);
-    }
-    if (person.id === state.fx.successorId) state.fx.successorId = null;
+    if (person.job === 'shaman') ctx.events.push(`The shaman ${person.name} has died.`);
   };
 
   // Someone leaves the tribe alive (split, sent away). Not counted as a death.
@@ -74,7 +68,6 @@
     state.people.splice(i, 1);
     ctx.left++;
     state.stats.left++;
-    if (person.id === state.fx.successorId) state.fx.successorId = null;
   };
 
   // ---------- Turn phases ----------

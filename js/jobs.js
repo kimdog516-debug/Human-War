@@ -9,7 +9,7 @@
   const C = HW.CONFIG;
   const A = C.jobs.apprentice;
 
-  HW.jobIds = () => Object.keys(C.jobs.list).filter(id => C.jobs.list[id].enabled && !C.jobs.list[id].appointed);
+  HW.jobIds = () => Object.keys(C.jobs.list).filter(id => C.jobs.list[id].enabled && !C.jobs.list[id].adultTraining);
   HW.jobLabel = (id) => (C.jobs.list[id] ? C.jobs.list[id].label : 'Member');
 
   // Latest age at which training for this job can still start.
@@ -45,52 +45,39 @@
     };
   };
 
-  // ---------- Shamans: appointed, not trained ----------
+  // ---------- Shamans: trained from adult members ----------
+  // 10 years if the tribe has no shaman, 6 if one already teaches. Training must end at 40 or later,
+  // so it starts at 30 (or 34). Apprentices do no food work and eat double.
   const SH = C.jobs.list.shaman;
-  const isMember = (p) => !p.job && !p.training;
+  const isMember = (p) => !p.job && !p.training && HW.ageGroup(p.age) !== 'child' && HW.ageGroup(p.age) !== 'infant';
   HW.shamanCount = (state) => state.people.filter(p => p.job === 'shaman').length;
-  HW.shamanCandidates = (state) => state.people.filter(p => isMember(p) && p.age >= SH.minAge);
-  HW.successorCandidates = (state) => state.people.filter(p => isMember(p) && p.age >= SH.successorMinAge && p.id !== state.fx.successorId);
-  HW.successor = (state) => state.people.find(p => p.id === state.fx.successorId) || null;
+  HW.shamanTrainees = (state) => state.people.filter(p => p.training && p.training.job === 'shaman').length;
+  HW.shamanYears = (state) => (HW.shamanCount(state) ? SH.yearsWithShaman : SH.yearsFirst);
+  HW.shamanMinStart = (state) => SH.minAge - HW.shamanYears(state);
+  HW.shamanCandidates = (state) => state.people.filter(p => isMember(p) && p.age >= HW.shamanMinStart(state));
+  HW.canTrainShaman = (state) => HW.shamanCount(state) + HW.shamanTrainees(state) < SH.max && HW.shamanCandidates(state).length > 0;
 
-  HW.appointShaman = function (state) {
-    if (HW.shamanCount(state) >= SH.max) return null;
-    // Prefer the named successor, then the oldest member.
-    const succ = HW.successor(state);
-    const pick = (succ && succ.age >= SH.minAge && isMember(succ)) ? succ
-      : HW.shamanCandidates(state).sort((a, b) => b.age - a.age)[0];
-    if (!pick) return null;
-    pick.job = 'shaman';
-    if (pick.id === state.fx.successorId) state.fx.successorId = null;
-    HW.addLog(state, 'event', `${pick.name} (${pick.age}) became a shaman.`);
+  HW.startShaman = function (state) {
+    if (!HW.canTrainShaman(state)) return null;
+    // The youngest who can make it: the longest life as a shaman.
+    const pick = HW.shamanCandidates(state).sort((a, b) => a.age - b.age)[0];
+    const years = HW.shamanYears(state);
+    pick.training = { job: 'shaman', since: state.year, years };
+    HW.addLog(state, 'event', `${pick.name} (${pick.age}) began ${years} years of training as a shaman.`);
     return pick;
-  };
-
-  HW.nameSuccessor = function (state) {
-    const pick = HW.successorCandidates(state).sort((a, b) => b.age - a.age)[0];
-    if (!pick) return null;
-    state.fx.successorId = pick.id;
-    HW.addLog(state, 'event', `${pick.name} (${pick.age}) was named the shaman's successor.`);
-    return pick;
-  };
-
-  // A named successor takes over when a shaman dies: at once if 40+, otherwise on turning 40.
-  HW.shamanSuccession = function (state, ctx) {
-    if (!state.fx.vacancy) return;
-    const succ = HW.successor(state);
-    if (!succ || succ.age < SH.minAge || HW.shamanCount(state) >= SH.max) return;
-    succ.job = 'shaman';
-    state.fx.successorId = null;
-    state.fx.vacancy = false;
-    ctx.events.push(`${succ.name} (${succ.age}) took up the shaman's staff.`);
   };
 
   // Turn phase hooks (called from game.js).
   HW.jobsOnAging = function (state, ctx) {
-    HW.shamanSuccession(state, ctx);
     const graduates = [];
     for (const p of state.people) {
-      if (p.training && p.age >= 15) {
+      if (p.training && p.training.years) {
+        if (state.year + 1 - p.training.since >= p.training.years) {
+          p.job = p.training.job;
+          p.training = null;
+          graduates.push(p);
+        }
+      } else if (p.training && p.age >= 15) {
         p.job = p.training.job;
         p.training = null;
         graduates.push(p);

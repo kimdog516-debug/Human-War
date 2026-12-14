@@ -62,11 +62,14 @@ window.HW = window.HW || {};
   }
 
   // Per-person values. Jobs and apprenticeships (jobs.js) adjust them.
+  const shamanTrainee = (p) => p.training && p.training.job === 'shaman';
   function personWork(p) {
+    if (shamanTrainee(p)) return 0;   // shaman apprentices do no food work
     const base = C.work[ageGroup(p.age)] || 0;
     return p.training ? base * C.jobs.apprentice.workMultiplier : base;
   }
   function personFood(p) {
+    if (shamanTrainee(p)) return C.food.consumption.adult * C.jobs.list.shaman.apprenticeFoodMult;
     const base = C.food.consumption[ageGroup(p.age)] || 0;
     return p.training ? base + C.jobs.apprentice.extraFood : base;
   }

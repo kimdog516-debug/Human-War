@@ -76,7 +76,8 @@
   $('jobs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-shaman]');
     if (!b || b.disabled || state.over) return;
-    if (b.dataset.shaman === 'appoint') HW.appointShaman(state); else HW.nameSuccessor(state);
+    if (Number(b.dataset.shaman) > 0) HW.startShaman(state); else HW.cancelApprentice(state, 'shaman');
+    state.plan = HW.defaultPlan(state, state.plan);   // the apprentice no longer works
     commit();
   });
 

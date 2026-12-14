@@ -59,11 +59,10 @@
 
     // Jobs and apprentices, each counted on its own.
     const training = (job) => state.people.filter(p => p.training && p.training.job === job).length;
-    const succ = HW.successor(state);
     $('jobCounts').innerHTML = [
       ['Hunters', HW.countJob(state.people, 'hunter'), 'apprentices', training('hunter')],
       ['Scouts', HW.countJob(state.people, 'scout'), 'apprentices', training('scout')],
-      ['Shamans', HW.countJob(state.people, 'shaman'), 'successor', succ ? esc(succ.name) : 'none'],
+      ['Shamans', HW.countJob(state.people, 'shaman'), 'apprentices', training('shaman')],
       ['Toolmakers', HW.countJob(state.people, 'toolmaker'), 'apprentices', training('toolmaker')]
     ].map(([k, v, tk, t]) => `<span class="jc"><span class="k">${k}</span><b>${v}</b><small>${tk}: ${t}</small></span>`).join('');
   }
@@ -194,17 +193,17 @@
   function shamanRow(state) {
     const S = C.jobs.list.shaman;
     const n = HW.shamanCount(state);
-    const succ = HW.successor(state);
-    const canAppoint = n < S.max && (HW.shamanCandidates(state).length > 0 || (succ && succ.age >= S.minAge));
-    const canName = HW.successorCandidates(state).length > 0;
+    const t = HW.shamanTrainees(state);
+    const years = HW.shamanYears(state);
     return `<div class="act job">
-        <span class="name">Shaman<small class="animal">${n} of ${S.max}${succ ? ` · successor ${esc(succ.name)} (${succ.age})` : ''}</small></span>
+        <span class="name">Shaman<small class="animal">${n} trained · ${t} in training</small></span>
         <div class="stepper">
-          <button type="button" class="txt" data-shaman="successor" ${canName ? '' : 'disabled'}>Name successor</button>
-          <button type="button" class="txt" data-shaman="appoint" ${canAppoint ? '' : 'disabled'}>Appoint</button>
+          <button type="button" data-shaman="-1" aria-label="Stop one shaman apprentice" ${t ? '' : 'disabled'}>−</button>
+          <output>${t}<small>learning</small></output>
+          <button type="button" data-shaman="1" aria-label="Start a shaman apprentice" ${HW.canTrainShaman(state) ? '' : 'disabled'}>+</button>
         </div>
-        <span class="desc">${esc(S.about)}. Needed once the tribe passes ${S.requiredAbovePop}.</span>
-        <span class="exp">Appoint: a member aged ${S.minAge}+. Successor: a member aged ${S.successorMinAge}+, takes over when a shaman dies (at ${S.minAge}).</span>
+        <span class="desc">${esc(S.about)}. Needed once the tribe passes ${S.requiredAbovePop}. At most ${S.max} shamans and apprentices.</span>
+        <span class="exp">Chosen from adult members: ${years} years now (${S.yearsFirst} with no shaman, ${S.yearsWithShaman} with one), so start by age ${HW.shamanMinStart(state)}+. Apprentices eat ${S.apprenticeFoodMult}x and find no food · ${HW.shamanCandidates(state).length} can start</span>
       </div>`;
   }
 

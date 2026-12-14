@@ -93,16 +93,18 @@ HW.CONFIG = {
         about: 'Scouts far more safely and finds more, and shows what the next land holds'
       },
       shaman: {
-        label: 'Shaman', enabled: true, appointed: true,   // not trained: appointed from members aged 40+
-        minAge: 40,
-        successorMinAge: 30,      // a successor can be named from 30; takes over at 40
-        max: 3,
+        label: 'Shaman', enabled: true, adultTraining: true,  // trained from adult members, not children (change requested)
+        minAge: 40,               // a shaman is at least 40 when training ends
+        yearsFirst: 10,           // training years when the tribe has no shaman
+        yearsWithShaman: 6,       // training years when a shaman already teaches
+        apprenticeFoodMult: 2,    // an apprentice eats 2x an adult and gathers, hunts or scouts nothing
+        max: 3,                   // shamans + shaman apprentices
         requiredAbovePop: 150,    // above this, a tribe without a shaman splits
         birthBonus: 0.03,         // per shaman
         deathReduction: 0.005,    // per shaman
         epidemicReduction: 0.05,  // per shaman
         predictBase: 0.2, predictPerExtra: 0.05, predictMax: 0.3,
-        about: 'Appointed from members aged 40+. Each: +3% births, -0.5% deaths, softens epidemics, may foresee disasters'
+        about: 'Trained from adult members. Each: +3% births, -0.5% deaths, softens epidemics, may foresee disasters'
       }
     }
   },
