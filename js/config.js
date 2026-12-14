@@ -6,15 +6,18 @@
 window.HW = window.HW || {};
 
 HW.CONFIG = {
-  version: 1,
-  saveKey: 'humanwar.save.v1',
+  version: 2,
+  saveKey: 'humanwar.save.v2',
 
   // --- Start of game (doc 3) ---
   start: {
-    males: 5,
-    females: 5,
+    // 10 people (change requested): 7 adults, 2 infants, 1 child
+    males: 3,            // adults
+    females: 4,          // adults (more women so the small band can grow)
     minAge: 18,
     maxAge: 25,
+    infants: 2,          // age 0-4, random sex
+    children: 1,         // age 5-14, random sex
     food: 15,          // not fixed by the design doc; tune freely
     stage: 'savanna'
   },
@@ -35,7 +38,7 @@ HW.CONFIG = {
   actions: {
     gather: {
       successRate: 0.85,    // design doc: 0.9, lowered so the game is not too easy
-      foodPerWork: 1.35     // food per adult who stays home (design doc: 1.5)
+      foodPerWork: 2.0      // food per adult who stays home (design doc: 1.5; raised once disasters were added)
     },
     // Hunting is split in two (change requested after stage 1).
     // Hunters for both kinds come from the same people; nobody hunts twice in a year.
@@ -43,11 +46,11 @@ HW.CONFIG = {
     elderDeathMultiplier: 2,            // 40+ years old
     smallHunt: {
       successRate: 0.55,
-      foodPerHunter: 2.5,   // a hunter does not gather that year
+      foodPerHunter: 3.3,   // a hunter does not gather that year
       deathRate: 0.01,
       // A trained hunter does better (job 'hunter'):
       hunterSuccessAdd: 0.2,      // 75%
-      hunterFoodMultiplier: 1.6,  // 4 food
+      hunterFoodMultiplier: 1.6,  // 5.3 food
       hunterDeathMultiplier: 0.5
     },
     bigHunt: {
@@ -90,8 +93,16 @@ HW.CONFIG = {
         about: 'Scouts far more safely and finds more, and shows what the next land holds'
       },
       shaman: {
-        label: 'Shaman', enabled: false,  // stage 4: from age 40, predictions
-        about: 'More births, fewer deaths, predicts disasters'
+        label: 'Shaman', enabled: true, appointed: true,   // not trained: appointed from members aged 40+
+        minAge: 40,
+        successorMinAge: 30,      // a successor can be named from 30; takes over at 40
+        max: 3,
+        requiredAbovePop: 150,    // above this, a tribe without a shaman splits
+        birthBonus: 0.03,         // per shaman
+        deathReduction: 0.005,    // per shaman
+        epidemicReduction: 0.05,  // per shaman
+        predictBase: 0.2, predictPerExtra: 0.05, predictMax: 0.3,
+        about: 'Appointed from members aged 40+. Each: +3% births, -0.5% deaths, softens epidemics, may foresee disasters'
       }
     }
   },
@@ -140,8 +151,8 @@ HW.CONFIG = {
   // --- Natural death per year (doc 3) ---
   mortality: {
     infant: 0.03,               // design doc: 0.05, lowered for growth
-    child: 0.02,
-    adult: 0.015,
+    child: 0.015,               // design doc: 0.02
+    adult: 0.01,                // design doc: 0.015
     elderBase: 0.05,
     elderPerYearOver40: 0.01,   // 50 years old = 5% + 10% = 15%
     elderStartAge: 40,
@@ -151,9 +162,9 @@ HW.CONFIG = {
   // --- Births per year, by mother's age (doc 3) ---
   fertility: {
     bands: [
-      { minAge: 15, maxAge: 25, rate: 0.40 },  // design doc: 0.25, raised for growth
-      { minAge: 26, maxAge: 29, rate: 0.20 },  // design doc: 0.12
-      { minAge: 30, maxAge: 34, rate: 0.01 }
+      { minAge: 15, maxAge: 25, rate: 0.5 },   // design doc: 0.25, raised so tribes can fill the later lands
+      { minAge: 26, maxAge: 29, rate: 0.3 },   // design doc: 0.12
+      { minAge: 30, maxAge: 34, rate: 0.1 }    // design doc: 0.01
     ],
     needsAdultMale: true,
     lowFoodMultiplier: 0.5,     // when stored food < population
@@ -175,7 +186,7 @@ HW.CONFIG = {
       requires: { scouting: 30 },   // scouting of the previous land
       scouting: { success: 0.6, gainMin: 3, gainMax: 5, death: 0.07 },
       hunts: {
-        smallHunt: { animal: 'gazelles', successRate: 0.5, foodPerHunter: 2.8 },
+        smallHunt: { animal: 'gazelles', successRate: 0.5, foodPerHunter: 3.6 },
         bigHunt: { animal: 'aurochs', food: 90, successRate: 0.25, deathRate: 0.09 }
       } },
     { id: 'seasia', name: 'Southeast Asian Coast', popLimit: 100,
@@ -203,6 +214,100 @@ HW.CONFIG = {
 
   // Crossing into the Americas wins the game (doc 5).
   finalMigration: { name: 'the Americas', requires: { scouting: 80, toolmakers: 5, hunters: 15 }, baseDeath: 0.4 },  // design doc: 0.6
+
+  // --- Population limit (doc 6) ---
+  popLimit: {
+    turnsToLose: 3,           // at or over the limit this many years in a row: game over
+    warnFrom: 2               // warn from the 2nd year
+  },
+
+  // --- Cold (doc 2-3) --- food use multiplier in cold lands
+  cold: {
+    stages: ['europe', 'beringia'],
+    mult: 1.3,
+    neanderthalWarMult: 1.2,    // after beating Neanderthals in war
+    neanderthalMergeMult: 1.1   // after merging with Neanderthals
+  },
+
+  // --- Other species (doc 4) ---
+  encounters: {
+    baseChance: 0.15,           // when scouting succeeds
+    per10Scouting: 0.03,        // +3% per 10% scouting
+    allianceTurns: 3,
+    allianceFoodMult: 0.8,      // -20% food use
+    allianceDeathReduction: 0.01,
+    mergeRatio: 3,              // need 3x their number to merge
+    war: {
+      maxTurns: 5,
+      loserLossMin: 0.15, loserLossMax: 0.25,
+      winBelow: 0.5,            // they lose when down to 50%
+      hunterLossMultiplier: 0.5,
+      winFood: 30,
+      loseFoodShare: 0.5        // they take half the stored food; forced migration next year
+    }
+  },
+  species: {
+    neanderthal: {
+      name: 'Neanderthals', combat: 1.8, encounterMult: 1,
+      sizes: { levant: [8, 12], europe: [20, 30] },
+      warFood: 50,
+      mergeText: 'Your tribe has merged with the Neanderthals. Today, about 2% of the DNA of people outside Africa comes from Neanderthals.',
+      warBonus: 'Their hunting tools and meat are yours. Cold costs you less food (1.3x to 1.2x).',
+      mergeBonus: 'Hunters bring in 20% more food. Cold costs you much less food (1.3x to 1.1x).'
+    },
+    erectus: {
+      name: 'Homo erectus', combat: 0.7, encounterMult: 1,
+      sizes: { seasia: [20, 30] },
+      mergeText: 'The Homo erectus band has joined your tribe. Yet no trace of their DNA has been found in humans today.',
+      mergeBonus: 'Gathering gives 20% more food.'
+    },
+    floresiensis: {
+      name: 'Homo floresiensis', combat: 0.5, encounterMult: 0.5, fleeChance: 0.3,
+      sizes: { seasia: [6, 10] },
+      warFood: 10,
+      mergeText: 'The small people of Flores have joined your tribe. Their bloodline did not survive into modern humans.',
+      mergeBonus: 'Scouts find 1% more each time, and your next migration is 10% safer.'
+    },
+    denisovan: {
+      name: 'Denisovans', exchangeOnly: true,
+      appearsAtLimitShare: 0.8,   // shows up in Beringia when the tribe reaches 80% of the limit
+      stages: ['beringia'],
+      exchangeFood: 40, exchangeToolmakers: 1,
+      mergeText: 'You have exchanged with the Denisovans. Up to 5% of the DNA of Papua New Guineans comes from Denisovans, and Tibetans carry their high-altitude genes.',
+      mergeBonus: 'The crossing to the Americas is 20% safer, and harsh winters cost less (1.6x to 1.3x).'
+    }
+  },
+  speciesBonus: {
+    neanderthalHunterFood: 0.2,
+    erectusGather: 0.2,
+    floresScoutGain: 1,
+    floresMigration: 0.1,
+    denisovanAmerica: 0.2,
+    denisovanWinterMult: 1.3
+  },
+
+  // --- Disasters (doc 7) --- rolled each year for 5 years ahead (so shamans can foresee them)
+  disasters: {
+    leadYears: 5,
+    list: {
+      drought:  { name: 'Drought', chance: 0.06, turns: 3, gatherMult: 0.5 },
+      epidemic: { name: 'Epidemic', chance: 0.03, chanceBigTribe: 0.05, bigTribe: 100, extraDeath: 0.25 },
+      predator: { name: 'Predator attack', chance: 0.05, omen: ['The game has vanished.'], omenYears: [2, 3],
+                  defendShare: 0.15, hunterDeath: 0.05, victimShare: 0.2 },
+      winter:   { name: 'Harsh winter', chance: 0.1, stages: ['europe', 'beringia'], turns: [3, 5], mult: 1.6, toolmakerMult: 1.3, toolmakersNeeded: 3 },
+      volcano:  { name: 'Volcanic eruption', chance: 0.01, oncePerGame: true, omen: ['The ground trembles.', 'A strange smell fills the air.'],
+                  omenYears: [2, 3], deathShare: 0.5 },
+      flood:    { name: 'Flood', chance: 0.07, stages: ['seasia'], foodLoss: 0.3, epidemicChance: 0.5 }
+    },
+    split: { share: 0.1 }       // over the shaman limit with no shaman: 10% leave each year
+  },
+
+  // --- Score (doc 1-1) ---
+  score: {
+    perPerson: 10, perSpecies: 100, perStage: 200, win: 1000,
+    fastYears: 150, perYearUnder: 5,
+    bestKey: 'humanwar.best.v1'
+  },
 
   // --- UI ---
   ui: {

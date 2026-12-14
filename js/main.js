@@ -30,7 +30,8 @@
     state.plan = HW.clampPlan(state, state.plan || HW.defaultPlan(state));
     if (window.claude?.hot?.snapshot) window.claude.hot.snapshot(() => state);
     commit();
-    if (state.over) showGameOver();
+    HW.platform.init();
+    if (state.over) showGameOver(); else HW.platform.gameplayStart();
   }
 
   function changeAction(id, dir) {
@@ -52,6 +53,7 @@
     HW.clearSave();
     state = HW.newGame();
     commit();
+    HW.platform.gameplayStart();
   }
 
   function showGameOver() {
@@ -61,6 +63,22 @@
       buttons: [{ label: 'Play again', primary: true, onClick: newGame }]
     });
   }
+
+  $('encOpts').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-enc]');
+    if (!b || b.disabled || state.over) return;
+    const msg = HW.chooseEncounter(state, b.dataset.enc);
+    state.plan = HW.defaultPlan(state, state.plan);
+    commit();
+    if (msg) popup(msg.title, `<p>${msg.text}</p><p><b>${msg.bonus}</b></p>`);
+  });
+
+  $('jobs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-shaman]');
+    if (!b || b.disabled || state.over) return;
+    if (b.dataset.shaman === 'appoint') HW.appointShaman(state); else HW.nameSuccessor(state);
+    commit();
+  });
 
   $('actions').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
@@ -77,11 +95,27 @@
     commit();
   });
 
+  // Show dialogs one after another.
+  const queue = [];
+  function showNext() {
+    const d = queue.shift();
+    if (!d) return;
+    HW.dialog({ title: d.title, html: d.html, buttons: [{ label: d.button || 'OK', primary: true, onClick: () => { if (d.after) d.after(); showNext(); } }] });
+  }
+  function popup(title, html, after) { queue.push({ title, html, after }); if (queue.length === 1 && $('overlay').hidden) showNext(); }
+
   function playYear(plan) {
     if (state.over) return;
-    HW.endTurn(state, plan);
+    const ctx = HW.endTurn(state, plan);
     commit();
-    if (state.over) showGameOver();
+    for (const p of ctx.popups) {
+      if (p.kind === 'message') popup(p.title, `<p>${p.text}</p>`);
+      if (p.kind === 'encounter' && state.fx.encounter) {
+        const sp = HW.CONFIG.species[state.fx.encounter.id];
+        popup(`You met the ${sp.name}`, `<p>${sp.exchangeOnly ? 'They are willing to trade knowledge.' : 'Choose what to do in the panel at the top: war, alliance, merging or keeping away.'}</p>`);
+      }
+    }
+    if (state.over) popup(state.won ? 'Victory!' : 'Game over', HW.gameOverHtml(state), newGame);
   }
 
   $('plan').addEventListener('submit', (e) => {

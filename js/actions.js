@@ -99,7 +99,7 @@
         let food = 0;
         for (const p of goers) {
           const pro = p.job === 'hunter';
-          food += Math.min(1, h.successRate + (pro ? h.hunterSuccessAdd : 0)) * h.foodPerHunter * (pro ? h.hunterFoodMultiplier : 1);
+          food += Math.min(1, h.successRate + (pro ? h.hunterSuccessAdd : 0)) * h.foodPerHunter * (pro ? h.hunterFoodMultiplier * (1 + HW.modifiers.hunterFoodBonus(state)) : 1);
         }
         return food * HW.modifiers.huntEfficiency(state);
       },
@@ -115,7 +115,7 @@
         for (const p of hunters) {
           const pro = p.job === 'hunter';
           const rate = pro ? Math.min(1, h.successRate + h.hunterSuccessAdd) : h.successRate;
-          if (RNG.chance(rate)) { food += h.foodPerHunter * (pro ? h.hunterFoodMultiplier : 1) * eff; kills++; }
+          if (RNG.chance(rate)) { food += h.foodPerHunter * (pro ? h.hunterFoodMultiplier * (1 + HW.modifiers.hunterFoodBonus(state)) : 1) * eff; kills++; }
         }
         huntDeaths(state, ctx, hunters, h);
         ctx.food.hunted += food;
@@ -142,7 +142,7 @@
         return Math.min(h.maxSuccessRate, h.successRate + (n - h.minHunters) * h.successPerExtraHunter);
       },
       expected(state, n) {
-        return this.successRate(state, n) * HW.huntConfig(state, 'bigHunt').food * HW.modifiers.huntEfficiency(state);
+        return this.successRate(state, n) * HW.huntConfig(state, 'bigHunt').food * HW.modifiers.huntEfficiency(state) * (1 + HW.modifiers.hunterFoodBonus(state));
       },
       describe(state, n) {
         const h = HW.huntConfig(state, 'bigHunt');
@@ -155,7 +155,7 @@
         const hunters = HW.pickFor(state, this, n, ctx.huntersTaken, true);
         if (hunters.length < h.minHunters) return;
         const win = RNG.chance(this.successRate(state, hunters.length));
-        const food = win ? h.food * HW.modifiers.huntEfficiency(state) : 0;
+        const food = win ? h.food * HW.modifiers.huntEfficiency(state) * (1 + HW.modifiers.hunterFoodBonus(state)) : 0;
         huntDeaths(state, ctx, hunters, h);
         ctx.food.hunted += food;
         ctx.events.push(win

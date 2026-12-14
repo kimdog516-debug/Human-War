@@ -111,14 +111,55 @@
     $('migRisk').textContent = m.ok
       ? `About ${Math.round(m.death * 100)}% of the tribe may die on the way. Scouting more lowers it (minimum ${Math.round(C.migration.minDeath * 100)}%).`
       : 'Not ready yet.';
-    $('migrateBtn').disabled = !m.ok || state.over;
+    $('migrateBtn').disabled = !m.ok || state.over || state.fx.forcedMigration;
+    if (state.fx.forcedMigration) $('migRisk').textContent = `You lost the war: next year the tribe is forced to leave for the ${m.next.name} (about ${Math.round(HW.migrationInfo(state, true).death * 100)}% may die).`;
     // A trained scout reveals the next land.
     const peek = HW.countJob(state.people, 'scout') > 0 && !m.next.final;
     $('migPeek').hidden = !peek;
     if (peek) {
       const h = m.next.hunts || {};
-      $('migPeek').textContent = `Your scouts report: room for ${m.next.popLimit} people, ${h.smallHunt ? h.smallHunt.animal : 'small game'} and ${h.bigHunt ? h.bigHunt.animal : 'big game'}.`;
+      const sp = Object.values(C.species).filter(x => (x.sizes && x.sizes[m.next.id]) || (x.stages && x.stages.includes(m.next.id))).map(x => x.name);
+      const dis = Object.values(C.disasters.list).filter(d => d.stages && d.stages.includes(m.next.id)).map(d => d.name.toLowerCase());
+      const cold = C.cold.stages.includes(m.next.id);
+      $('migPeek').textContent = `Your scouts report: room for ${m.next.popLimit} people; ${h.smallHunt ? h.smallHunt.animal : 'small game'} and ${h.bigHunt ? h.bigHunt.animal : 'big game'}` +
+        (sp.length ? `; ${sp.join(' and ')} live there` : '') + (cold ? '; it is cold' : '') + (dis.length ? `; watch for ${dis.join(' and ')}` : '') + '.';
     }
+  }
+
+  // Active conditions: weather, war, alliance, limits.
+  function drawStatus(state) {
+    const f = state.fx;
+    const limit = HW.currentStage(state).popLimit;
+    const chips = [];
+    if (C.cold.stages.includes(state.stageId)) chips.push(['cold', `Cold land: food use x${HW.modifiers.coldMult(state).toFixed(1)}`]);
+    if (f.winter > 0) chips.push(['bad', `Harsh winter: ${f.winter} more year${f.winter > 1 ? 's' : ''}`]);
+    if (f.drought > 0) chips.push(['bad', `Drought: gathering halved, ${f.drought} more year${f.drought > 1 ? 's' : ''}`]);
+    if (f.encounter && f.encounter.status === 'allied') chips.push(['good', `Alliance with the ${C.species[f.encounter.id].name}: ${C.encounters.allianceTurns - f.encounter.turns} years left`]);
+    if (f.encounter && f.encounter.status === 'war') chips.push(['bad', `War with the ${C.species[f.encounter.id].name}: battle ${f.encounter.turns + 1} of ${C.encounters.war.maxTurns}, ${f.encounter.size} of them left`]);
+    if (f.fullYears > 0) chips.push(['bad', `At the population limit (${limit}) for ${f.fullYears} year${f.fullYears > 1 ? 's' : ''}. ${C.popLimit.turnsToLose} means collapse.`]);
+    if (f.forcedMigration) chips.push(['bad', 'Defeated: the tribe must migrate next year']);
+    if (state.people.length > C.jobs.list.shaman.requiredAbovePop && !HW.shamanCount(state)) chips.push(['bad', 'Too big without a shaman: people are leaving']);
+    const foreseen = f.schedule.filter(e => e.foreseen);
+    for (const e of foreseen) chips.push(['warn', `Foreseen: ${C.disasters.list[e.id].name.toLowerCase()} in ${e.year - state.year} years`]);
+    if (f.merged.length) chips.push(['good', `Joined with: ${f.merged.map(id => C.species[id].name).join(', ')}`]);
+    $('status').innerHTML = chips.map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join('');
+    $('status').hidden = !chips.length;
+  }
+
+  function drawEncounter(state) {
+    const enc = state.fx.encounter;
+    const box = $('encBox');
+    if (!enc) { box.hidden = true; return; }
+    box.hidden = false;
+    const sp = C.species[enc.id];
+    $('encTitle').textContent = sp.exchangeOnly ? `The ${sp.name}` : `${enc.size} ${sp.name}`;
+    $('encInfo').textContent = sp.exchangeOnly ? 'They will only trade, not fight or join.'
+      : enc.status === 'war' ? `At war. Battle ${enc.turns + 1} of ${C.encounters.war.maxTurns} comes at the end of this year. They started with ${enc.start}.`
+      : enc.status === 'allied' ? `Allied for ${C.encounters.allianceTurns - enc.turns} more years. Then you must choose war or merging.`
+      : `Each of them fights like ${sp.combat}x one of your adults.` + (sp.fleeChance ? ` They may flee from battle (${Math.round(sp.fleeChance * 100)}%).` : '');
+    const opts = enc.status === 'allied' ? [] : HW.encounterOptions(state);
+    $('encOpts').innerHTML = opts.map(o =>
+      `<button type="button" class="opt" data-enc="${o.id}" ${o.ok && !state.over ? '' : 'disabled'}><b>${esc(o.label)}</b><span>${esc(o.why)}</span></button>`).join('');
   }
 
   function drawJobs(state) {
@@ -137,7 +178,24 @@
         <span class="desc">${esc(j.about)}.</span>
         <span class="exp">${j.minYears} years, start by age ${HW.lastStartAge(id)} · ${s.candidates} can start</span>
       </div>`;
-    }).join('');
+    }).join('') + shamanRow(state);
+  }
+
+  function shamanRow(state) {
+    const S = C.jobs.list.shaman;
+    const n = HW.shamanCount(state);
+    const succ = HW.successor(state);
+    const canAppoint = n < S.max && (HW.shamanCandidates(state).length > 0 || (succ && succ.age >= S.minAge));
+    const canName = HW.successorCandidates(state).length > 0;
+    return `<div class="act job">
+        <span class="name">Shaman<small class="animal">${n} of ${S.max}${succ ? ` · successor ${esc(succ.name)} (${succ.age})` : ''}</small></span>
+        <div class="stepper">
+          <button type="button" class="txt" data-shaman="successor" ${canName ? '' : 'disabled'}>Name successor</button>
+          <button type="button" class="txt" data-shaman="appoint" ${canAppoint ? '' : 'disabled'}>Appoint</button>
+        </div>
+        <span class="desc">${esc(S.about)}. Needed once the tribe passes ${S.requiredAbovePop}.</span>
+        <span class="exp">Appoint: a member aged ${S.minAge}+. Successor: a member aged ${S.successorMinAge}+, takes over when a shaman dies (at ${S.minAge}).</span>
+      </div>`;
   }
 
   function drawLog(state) {
@@ -169,11 +227,14 @@
     $('sceneBox').dataset.stage = state.stageId;
     drawScene(state);
     drawStats(state);
+    drawStatus(state);
+    drawEncounter(state);
     drawPlan(state);
     drawJobs(state);
     drawLog(state);
     drawRoster(state);
     $('endTurnBtn').disabled = state.over;
+    $('endTurnBtn').textContent = state.fx.forcedMigration ? 'End year (forced migration)' : 'End year';
   };
 
   // ---------- Dialog ----------
@@ -194,14 +255,16 @@
   };
 
   HW.gameOverHtml = function (state) {
-    const s = state.stats;
+    const st = state.stats;
+    const sc = HW.score(state);
+    const best = HW.bestScore();
     return `<p>${esc(state.overReason)}</p>
       <div class="dlg-stats">
+        <div><b>${sc.total}</b>${state.newBest ? 'new best score!' : `score (best ${best})`}</div>
         <div><b>${state.year}</b>years</div>
         <div><b>${esc(HW.currentStage(state).name)}</b>last land</div>
-        <div><b>${s.peakPop}</b>largest tribe</div>
-        <div><b>${s.born}</b>children born</div>
-        <div><b>${s.died}</b>deaths</div>
-      </div>`;
+        <div><b>${st.peakPop}</b>largest tribe</div>
+      </div>
+      <table class="score"><tbody>${sc.parts.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v}</td></tr>`).join('')}</tbody></table>`;
   };
 })(window.HW);

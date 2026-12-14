@@ -124,12 +124,41 @@ window.HW = window.HW || {};
   }
 
   // Modifiers that later stages (jobs, cold, alliances, species bonuses) will change.
+  // Everything later systems change lives in state.fx (see game.js newGame).
+  const fx = (state) => state.fx || {};
+  const has = (list, id) => (list || []).includes(id);
+
+  function coldMult(state) {
+    const K = C.cold;
+    let m = 1;
+    if (K.stages.includes(state.stageId)) {
+      m = K.mult;
+      if (has(fx(state).merged, 'neanderthal')) m = Math.min(m, K.neanderthalMergeMult);
+      else if (has(fx(state).defeated, 'neanderthal')) m = Math.min(m, K.neanderthalWarMult);
+    }
+    const f = fx(state);
+    if (f.winter > 0) {
+      const W = C.disasters.list.winter;
+      let wm = W.mult;
+      if (countJob(state.people, 'toolmaker') >= W.toolmakersNeeded) wm = Math.min(wm, W.toolmakerMult);
+      if (has(f.merged, 'denisovan')) wm = Math.min(wm, C.speciesBonus.denisovanWinterMult);
+      m = Math.max(m, wm);
+    }
+    return m;
+  }
+
+  const shamans = (state) => countJob(state.people, 'shaman');
+
   HW.modifiers = {
-    foodConsumption: () => 1,
-    gatherEfficiency: (state) => (1 + HW.toolBonus(state.people, 'work')) * landYield(state),
+    coldMult,
+    foodConsumption: (state) => coldMult(state) * (fx(state).alliance ? C.encounters.allianceFoodMult : 1),
+    gatherEfficiency: (state) => (1 + HW.toolBonus(state.people, 'work') + (has(fx(state).merged, 'erectus') ? C.speciesBonus.erectusGather : 0)) *
+      landYield(state) * (fx(state).drought > 0 ? C.disasters.list.drought.gatherMult : 1),
     huntEfficiency: (state) => (1 + HW.toolBonus(state.people, 'work')) * landYield(state),
-    birthRateBonus: () => 0,
-    deathRateBonus: () => 0
+    hunterFoodBonus: (state) => (has(fx(state).merged, 'neanderthal') ? C.speciesBonus.neanderthalHunterFood : 0),
+    birthRateBonus: (state) => Math.min(C.jobs.list.shaman.max, shamans(state)) * C.jobs.list.shaman.birthBonus,
+    deathRateBonus: (state) => -(Math.min(C.jobs.list.shaman.max, shamans(state)) * C.jobs.list.shaman.deathReduction) -
+      (fx(state).alliance ? C.encounters.allianceDeathReduction : 0)
   };
 
   const round1 = (x) => Math.round(x * 10) / 10;

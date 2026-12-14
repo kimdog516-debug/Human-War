@@ -20,13 +20,25 @@
       nextId: 1,
       log: [],
       plan: null,
-      stats: { born: 0, died: 0, peakPop: 0, deathsBy: {} },
+      stats: { born: 0, died: 0, left: 0, peakPop: 0, deathsBy: {} },
+      fx: {
+        merged: [], defeated: [], done: {},  // species met, per land
+        encounter: null, alliance: false, forcedMigration: false,
+        schedule: [], lastDisaster: null, volcanoUsed: false, drought: 0, winter: 0,
+        successorId: null, vacancy: false,
+        fullYears: 0, stagesReached: 1, floresMigration: false
+      },
       over: false,
+      won: false,
       overReason: ''
     };
-    const ages = () => RNG.int(C.start.minAge, C.start.maxAge);
-    for (let i = 0; i < C.start.males; i++) s.people.push(HW.createPerson(s, 'M', ages()));
-    for (let i = 0; i < C.start.females; i++) s.people.push(HW.createPerson(s, 'F', ages()));
+    const S = C.start;
+    const ages = () => RNG.int(S.minAge, S.maxAge);
+    const sex = () => (RNG.chance(0.5) ? 'M' : 'F');
+    for (let i = 0; i < S.males; i++) s.people.push(HW.createPerson(s, 'M', ages()));
+    for (let i = 0; i < S.females; i++) s.people.push(HW.createPerson(s, 'F', ages()));
+    for (let i = 0; i < S.infants; i++) s.people.push(HW.createPerson(s, sex(), RNG.int(0, 4)));
+    for (let i = 0; i < S.children; i++) s.people.push(HW.createPerson(s, sex(), RNG.int(5, 14)));
     s.stats.peakPop = s.people.length;
     s.plan = HW.defaultPlan(s);
     HW.addLog(s, 'event', `Your band of ${s.people.length} sets out on the ${HW.currentStage(s).name}.`);
@@ -47,12 +59,28 @@
     state.stats.died++;
     state.stats.deathsBy[cause] = (state.stats.deathsBy[cause] || 0) + 1;
     if (cause === 'hunting') ctx.events.push(`${person.name} (${person.age}) was killed on the hunt.`);
+    if (person.job === 'shaman') {
+      state.fx.vacancy = true;
+      ctx.events.push(`The shaman ${person.name} has died.`);
+      HW.shamanSuccession(state, ctx);
+    }
+    if (person.id === state.fx.successorId) state.fx.successorId = null;
+  };
+
+  // Someone leaves the tribe alive (split, sent away). Not counted as a death.
+  HW.removePerson = function (state, ctx, person) {
+    const i = state.people.indexOf(person);
+    if (i < 0) return;
+    state.people.splice(i, 1);
+    ctx.left++;
+    state.stats.left++;
+    if (person.id === state.fx.successorId) state.fx.successorId = null;
   };
 
   // ---------- Turn phases ----------
   const phaseActions = (state, ctx) => {
-    if (ctx.plan.migrate) {
-      if (HW.migrate(state, ctx)) return;   // the journey replaces this year's work
+    if (ctx.plan.migrate || state.fx.forcedMigration) {
+      if (HW.migrate(state, ctx, state.fx.forcedMigration)) return;   // the journey replaces this year's work
     }
     for (const id of HW.ACTION_ORDER) {
       const n = ctx.plan[id] || 0;
@@ -157,6 +185,7 @@
     else if (causes.length > 1) deathText += ` (${causes.map(([c, n]) => `${n} ${c}`).join(', ')})`;
     const delta = state.food - ctx.foodStart;
     const sign = delta >= 0 ? '+' : '−';
+    if (ctx.left) deathText += `, ${ctx.left} left`;
     let text = `Year ${state.year}: `;
     if (ctx.migratedTo) text += `migrated to ${ctx.migratedTo}, `;
     text += `${ctx.born} born, ${deathText}, food ${sign}${HW.fmt(Math.abs(delta))}`;
@@ -165,23 +194,42 @@
     state.stats.peakPop = Math.max(state.stats.peakPop, state.people.length);
   };
 
+  const phasePopLimit = (state, ctx) => {
+    const P = C.popLimit;
+    const limit = HW.currentStage(state).popLimit;
+    if (state.people.length >= limit) {
+      state.fx.fullYears++;
+      if (state.fx.fullYears >= P.warnFrom && state.fx.fullYears < P.turnsToLose) {
+        ctx.events.push(`Warning: the land cannot hold more than ${limit} people. Migrate, or the tribe will collapse next year.`);
+      }
+    } else state.fx.fullYears = 0;
+  };
+
   const phaseEndCheck = (state) => {
     if (state.won) return;
     if (state.people.length === 0) {
       state.over = true;
       state.overReason = 'Your tribe has died out.';
+    } else if (state.fx.fullYears >= C.popLimit.turnsToLose) {
+      state.over = true;
+      state.overReason = `Too many people for the ${HW.currentStage(state).name} for ${C.popLimit.turnsToLose} years. The land collapsed under them.`;
     }
-    // Stage 2: population limit, resource exhaustion; stage 3: war loss.
   };
 
   HW.TURN_PHASES = [
+    { id: 'disasters', run: (s, c) => HW.disasterTurn(s, c) },
     { id: 'actions', run: phaseActions },
+    { id: 'encounter', run: (s, c) => HW.encounterTurn(s, c) },
+    { id: 'denisovans', run: (s, c) => HW.checkDenisovans(s, c) },
     { id: 'eat', run: phaseEat },
     { id: 'naturalDeath', run: phaseNaturalDeath },
     { id: 'aging', run: phaseAging },
     { id: 'births', run: phaseBirths },
+    { id: 'split', run: (s, c) => HW.splitTurn(s, c) },
     { id: 'storage', run: phaseStorage },
     { id: 'land', run: phaseLand },
+    { id: 'popLimit', run: phasePopLimit },
+    { id: 'tick', run: (s) => HW.effectsTick(s) },
     { id: 'summary', run: phaseSummary },
     { id: 'endCheck', run: phaseEndCheck }
   ];
@@ -198,10 +246,17 @@
       comingOfAge: [],
       scoutGain: 0,
       migratedTo: null,
+      scoutFound: 0,
+      left: 0,
+      popups: [],
       huntersTaken: new Set(),
       events: []
     };
-    for (const phase of HW.TURN_PHASES) phase.run(state, ctx);
+    for (const phase of HW.TURN_PHASES) {
+      if (state.over && phase.id !== 'summary') continue;
+      phase.run(state, ctx);
+    }
+    if (state.over) HW.finishGame(state);
     if (!state.over) {
       state.year++;
       state.plan = HW.defaultPlan(state, ctx.plan);

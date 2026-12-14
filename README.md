@@ -9,14 +9,24 @@ Open `index.html` in a browser. No build step, no server needed.
 ## Code layout
 - `js/config.js` – every game number in one place
 - `js/core.js` – random numbers, people, age groups, modifiers hook
-- `js/actions.js` – player actions (gather, hunt); new actions are added to `HW.ACTIONS`
+- `js/jobs.js` – jobs, apprentices, shamans
+- `js/actions.js` – automatic gathering and the hunts; actions live in `HW.ACTIONS`
+- `js/travel.js` – scouting and migration
+- `js/species.js` – other species: alliance, war, merging, exchange
+- `js/disasters.js` – disasters, omens, shaman predictions, tribe split
+- `js/score.js` – score, best score, CrazyGames SDK hooks
 - `js/game.js` – game state, yearly turn phases (`HW.TURN_PHASES`), save/load
 - `js/ui.js` – rendering
 - `js/main.js` – boot and input
 
+## CrazyGames
+`js/score.js` calls the CrazyGames SDK v3 (gameplay start/stop, happytime) only when it is on the page.
+When submitting, add the SDK script tag from the CrazyGames developer docs to `index.html` before `js/config.js`.
+
+## Testing shortcut
+Open `index.html#test-migration` to start with the savanna already 40% scouted.
+
 ## Progress
-- [x] Stage 1: savanna, births, aging, death, food, gathering, hunting, turn log
-- [ ] Stage 2: jobs, scouting, migration, 5 stages, population limit
-- [ ] Stage 3: other species, alliance, war, merging
-- [ ] Stage 4: disasters, omens, shaman predictions
-- [ ] Stage 5: score, balance, CrazyGames SDK
+- [x] All rules in the design doc (all five lands to the Americas)
+- [ ] Graphics and sound
+- [ ] Balance pass
