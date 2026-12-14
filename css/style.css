@@ -113,6 +113,12 @@ h2 { font-size: 20px; }
 .needs .met { color: var(--olive); font-weight: 700; }
 .primary.alt { background: var(--olive); margin-top: 12px; }
 .primary:disabled { opacity: .45; cursor: default; filter: none; }
+.jobcounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.jc { background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 6px 10px; display: grid; }
+.jc .k { font-size: 13px; color: var(--soft); }
+.jc b { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.jc small { font-size: 13px; color: var(--soft); }
+@media (max-width: 420px) { .jobcounts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .status { display: flex; flex-wrap: wrap; gap: 6px; }
 .status[hidden] { display: none; }
 .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--panel); }

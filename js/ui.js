@@ -56,6 +56,16 @@
       ['Infants', g.infant], ['Children', g.child], ['Adults', g.adult], ['Elders', g.elder],
       ['Men', g.male], ['Women', g.female], ['Women of childbearing age', mothers]
     ].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+
+    // Jobs and apprentices, each counted on its own.
+    const training = (job) => state.people.filter(p => p.training && p.training.job === job).length;
+    const succ = HW.successor(state);
+    $('jobCounts').innerHTML = [
+      ['Hunters', HW.countJob(state.people, 'hunter'), 'apprentices', training('hunter')],
+      ['Scouts', HW.countJob(state.people, 'scout'), 'apprentices', training('scout')],
+      ['Shamans', HW.countJob(state.people, 'shaman'), 'successor', succ ? esc(succ.name) : 'none'],
+      ['Toolmakers', HW.countJob(state.people, 'toolmaker'), 'apprentices', training('toolmaker')]
+    ].map(([k, v, tk, t]) => `<span class="jc"><span class="k">${k}</span><b>${v}</b><small>${tk}: ${t}</small></span>`).join('');
   }
 
   function drawPlan(state) {
