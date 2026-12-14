@@ -166,6 +166,7 @@
   HW.render = function (state) {
     $('year').textContent = `Year ${state.year}`;
     $('stage').textContent = HW.currentStage(state).name;
+    $('sceneBox').dataset.stage = state.stageId;
     drawScene(state);
     drawStats(state);
     drawPlan(state);

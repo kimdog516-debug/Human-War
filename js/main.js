@@ -10,8 +10,23 @@
     HW.render(state);
   }
 
+  // Test shortcut: open the page with #test-migration to start with the savanna
+  // already scouted, so migrating to the Levant can be tried right away.
+  function testMigrationGame() {
+    const s = HW.newGame();
+    s.scouting = 40;
+    s.food = 30;
+    HW.addLog(s, 'event', 'Test start: the savanna is already 40% scouted. Press "Migrate this year" to try moving to the Levant.');
+    return s;
+  }
+
   function start(saved) {
-    state = (saved && saved.people && saved.version === HW.CONFIG.version) ? saved : (HW.load() || HW.newGame());
+    if (location.hash === '#test-migration') {
+      state = testMigrationGame();
+      history.replaceState(null, '', location.pathname + location.search);
+    } else {
+      state = (saved && saved.people && saved.version === HW.CONFIG.version) ? saved : (HW.load() || HW.newGame());
+    }
     state.plan = HW.clampPlan(state, state.plan || HW.defaultPlan(state));
     if (window.claude?.hot?.snapshot) window.claude.hot.snapshot(() => state);
     commit();

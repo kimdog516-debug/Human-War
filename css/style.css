@@ -53,6 +53,11 @@ h2 { font-size: 20px; }
 /* Scene */
 .scene { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--edge); aspect-ratio: 400 / 170; max-height: 320px; width: 100%; }
 .scene svg { display: block; width: 100%; height: 100%; }
+/* Each land has its own colours */
+.scene[data-stage=levant] { --sky-top: light-dark(#f2d79c, #141a2e); --sky-low: light-dark(#faf0d8, #39344a); --hill-far: light-dark(#c9a77a, #2b2733); --hill-near: light-dark(#a88a5c, #26221e); --grass-top: light-dark(#b8a46a, #34301f); --grass-low: light-dark(#8f7d48, #221d14); --tree: light-dark(#4d5530, #0f0e0a); }
+.scene[data-stage=seasia] { --sky-top: light-dark(#9fd6d8, #0c1b2a); --sky-low: light-dark(#e6f3e2, #22384a); --hill-far: light-dark(#6f9f6a, #1f3130); --hill-near: light-dark(#4f8452, #1a2a24); --grass-top: light-dark(#6d9e4f, #22341f); --grass-low: light-dark(#4c7a36, #152113); --tree: light-dark(#1f3d24, #08100a); }
+.scene[data-stage=europe] { --sky-top: light-dark(#c3d6e6, #0e1624); --sky-low: light-dark(#eef3f6, #2c3646); --hill-far: light-dark(#e6edf2, #3a4452); --hill-near: light-dark(#cbd7e0, #2e3742); --grass-top: light-dark(#e2e9ee, #3b4550); --grass-low: light-dark(#c3d0d8, #29313a); --tree: light-dark(#3a4a52, #0e1216); }
+.scene[data-stage=beringia] { --sky-top: light-dark(#b4c4d4, #0b111c); --sky-low: light-dark(#e6ebef, #262d38); --hill-far: light-dark(#d4dbe1, #333b45); --hill-near: light-dark(#b7c2ca, #2a3038); --grass-top: light-dark(#cdd3cf, #343a38); --grass-low: light-dark(#a8b1ac, #23282a); --tree: light-dark(#4a5250, #0d0f10); }
 .sky-top { stop-color: var(--sky-top); } .sky-low { stop-color: var(--sky-low); }
 .grass-top { stop-color: var(--grass-top); } .grass-low { stop-color: var(--grass-low); }
 .sun { fill: var(--sun); opacity: .9; }
