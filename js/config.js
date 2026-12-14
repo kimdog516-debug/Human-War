@@ -202,7 +202,7 @@ HW.CONFIG = {
   ],
 
   // Crossing into the Americas wins the game (doc 5).
-  finalMigration: { name: 'the Americas', requires: { scouting: 80, toolmakers: 5, hunters: 15 }, baseDeath: 0.4 }  // design doc: 0.6,
+  finalMigration: { name: 'the Americas', requires: { scouting: 80, toolmakers: 5, hunters: 15 }, baseDeath: 0.4 },  // design doc: 0.6
 
   // --- UI ---
   ui: {
